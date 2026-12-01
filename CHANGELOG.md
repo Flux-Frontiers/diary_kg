@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **`assets/brands.md`.** It was a copy of the fleet's brand notes and had
+  fallen out of date. The README's brand section now points to the Art
+  Techno style guide.
+
 ## [0.101.1] - 2026-11-25
 
 ### Fixed

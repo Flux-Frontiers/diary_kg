@@ -413,8 +413,9 @@ corpus as a portable, air-gapped Docker service.
 ## Brand & Logo
 
 The DiaryKG mark is the nib, an Art Techno drawing made by
-`scripts/build_logo.py`. The fleet's marks, palette and shared rules are in
-[assets/brands.md](assets/brands.md).
+`scripts/build_logo.py`. The Art Techno style rules and palette are in
+[`docs/STYLE.md`](https://github.com/Flux-Frontiers/art_techno/blob/main/docs/STYLE.md)
+in the Art Techno repository.
 
 ---
 
