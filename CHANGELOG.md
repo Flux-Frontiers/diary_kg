@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-09
+
 ### Removed
 
 - **`diary_kg.module` (`DiaryKGAdapter`, `DiaryQueryResult`,
@@ -20,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`assets/brands.md`.** It was a copy of the fleet's brand notes and had
   fallen out of date. The README's brand section now points to the Art
   Techno style guide.
+
+### Security
+
+- **The lock carries filelock 4.4.2**, clearing 30 Dependabot alerts on
+  filelock, and kgmodule-utils 0.34.0, whose `[semantic]` extra keeps
+  sentence-transformers below 6. Floors are unchanged.
 
 ## [0.101.1] - 2026-11-25
 

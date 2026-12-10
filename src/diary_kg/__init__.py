@@ -17,6 +17,6 @@ from __future__ import annotations
 
 from .kg import DEFAULT_MODEL, DiaryKG
 
-__version__ = "0.101.1"
+__version__ = "0.102.0"
 
 __all__ = ["DiaryKG", "DEFAULT_MODEL"]
