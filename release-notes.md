@@ -1,27 +1,35 @@
-# Release Notes -- v0.102.0
+# Release Notes -- v0.103.0
 
-> Released: 2026-12-09
+> Released: 2026-12-10
 
-DiaryKG 0.102.0 removes its own copy of the KGRAG adapter, `diary_kg.module`,
-along with `diary_kg.primitives`, its private copy of kg-rag's result and
-registry types. kg-rag federates DiaryKG through its own adapter and never
-used either.
+DiaryKG 0.103.0 keeps the kg_utils contract, so kg-rag can serve a diary
+through its generic adapter, and `DiaryKG` can share an embedding model the
+caller already holds. The old result keys stay.
 
 ## What changed
 
-**`diary_kg.module` and `diary_kg.primitives` are gone.** This removes
-`DiaryKGAdapter`, `DiaryQueryResult` and `DiarySnippetPack`, and the
-top-level re-exports `CrossHit`, `CrossSnippet`, `KGEntry` and `KGKind`.
-`from diary_kg import ...` now offers `DiaryKG` and `DEFAULT_MODEL`.
+**`query()` and `pack()` return a `NodeList`.** Both still return a list of
+dicts; the list is now a `kg_utils.contract.NodeList`, whose `.nodes` is the
+list itself. Each result gains `id`, `kind`, `name`, `module_path` and
+`relevance` beside the old keys. `query()` results also gain `docstring`,
+and `pack()` results a `snippet` with no line span. `relevance.semantic` is
+`score`, the fused dense and lexical score. Both methods take `min_score`,
+which drops results scoring below it.
 
-**Dependencies.** The lock carries filelock 4.4.2, which clears 30 Dependabot
-alerts, and kgmodule-utils 0.34.0, which keeps sentence-transformers below 6.
+**`DiaryKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`, it
+embeds queries with it and loads no model of its own. Without one, nothing
+changes.
+
+**Docs.** The README's Python API section describes the new keys and
+parameters, and its dependency list gives the current floors.
+
+**Dependencies.** DiaryKG requires kgmodule-utils 0.35.0 and caps
+sentence-transformers below 6, as kgmodule-utils does. The lock moves
+doc-kg from 0.30.0 to 0.31.0; its floor stays at 0.29.0.
 
 ## Upgrading
 
-Code that imported the KGRAG types from `diary_kg` should import them from
-`kg_rag.primitives`. DiaryKG itself, the CLI, the MCP server and KGRAG
-federation are unchanged; no rebuild is needed.
+No rebuild is needed; diaries built by 0.102.0 are read as they are.
 
 ---
 
