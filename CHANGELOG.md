@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`query()` and `pack()` keep the kg_utils contract** (kgmodule-utils
+  0.35.0, fleet item 82 step 5), so kg-rag can serve DiaryKG through its
+  generic adapter. Both still return a list; it is now a
+  `kg_utils.contract.NodeList`, whose `.nodes` is the list itself. Each
+  result gains `id`, `kind`, `name` (the timestamp, else the source file),
+  `module_path` (the source file) and `relevance`, beside the old keys;
+  `query()` results also gain `docstring` (the summary) and `pack()`
+  results `snippet`. `relevance.semantic` is `score`, the fused dense and
+  lexical score on the cosine scale. Both methods take `min_score`, which
+  drops results scoring below it. `pack()` takes `context` and ignores it:
+  a snippet names the diary's source file, where the entry's lines are not
+  recorded, so its `start` and `end` are None.
+
 ## [0.102.0] - 2026-12-09
 
 ### Removed

@@ -238,6 +238,53 @@ def test_query_and_pack_through_mcp(diary):
     assert [h["hop"] for h in expanded.structuredContent["hits"]] == [0, 1]
 
 
+def test_query_and_pack_keep_the_kg_utils_contract(diary):
+    """kg-rag's generic adapter reads these keys and parameters (fleet item 82 step 5)."""
+    from kg_utils.contract import (  # noqa: PLC0415
+        check_constructor,
+        check_methods,
+        check_pack,
+        check_query,
+    )
+
+    kg = DiaryKG(diary)
+    assert check_constructor(DiaryKG) == []
+    assert check_methods(DiaryKG) == []
+    assert check_query(kg, "office navy whale", k=3) == []
+    assert check_pack(kg, "office navy whale", k=3) == []
+
+
+def test_results_are_lists_with_the_old_keys_beside_the_contract_keys(diary):
+    kg = DiaryKG(diary)
+    hits = kg.query("whale", k=2)
+    assert isinstance(hits, list) and hits.nodes is hits
+    top = hits[0]
+    assert (top["id"], top["name"], top["module_path"]) == (
+        top["node_id"],
+        "1660-01-01T00:00",
+        "pepys.txt",
+    )
+    assert top["docstring"] == top["summary"]
+    assert top["relevance"]["semantic"] == top["score"] and top["relevance"]["score"] == 1.0
+    packed = kg.pack("whale", k=1)
+    assert packed.nodes is packed
+    assert packed[0]["snippet"] == {
+        "path": "pepys.txt",
+        "text": packed[0]["content"],
+        "start": None,
+        "end": None,
+    }
+
+
+def test_min_score_drops_the_weaker_hits(diary):
+    kg = DiaryKG(diary)
+    scores = sorted({h["score"] for h in kg.query("office navy whale", k=3)})
+    assert len(scores) > 1
+    kept = kg.query("office navy whale", k=3, min_score=scores[-1])
+    assert kept and all(h["score"] >= scores[-1] for h in kept)
+    assert len(kept) < 3
+
+
 def test_banner_reports_the_store_actually_serving(diary, capsys):
     _session(build_server(diary), lambda c: c.call_tool("stats", {}))
     err = capsys.readouterr().err
