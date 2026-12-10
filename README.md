@@ -288,10 +288,10 @@ kg.snapshot_show(key)
 kg.snapshot_diff(key_a, key_b)
 ```
 
-The package re-exports the primary types:
+The package exports the primary class and its default model:
 
 ```python
-from diary_kg import DiaryKG, DEFAULT_MODEL, CrossHit, CrossSnippet, KGEntry, KGKind
+from diary_kg import DiaryKG, DEFAULT_MODEL
 ```
 
 ---
@@ -316,9 +316,7 @@ diary_kg/
 │   │   ├── kg.py                 DiaryKG class (build, query, pack, analyze, snapshots)
 │   │   ├── cli.py                Click CLI — `diarykg` console script
 │   │   ├── mcp_server.py         MCP server — `diarykg mcp`
-│   │   ├── primitives.py         CrossHit, CrossSnippet, KGEntry, KGKind
-│   │   ├── snapshots.py          DiarySnapshotManager
-│   │   └── module/               Pluggable KGModule interface
+│   │   └── snapshots.py          DiarySnapshotManager
 │   └── diary_transformer/        Chunking + NLP pipeline
 │       ├── transformer.py        DiaryTransformer orchestrator
 │       ├── chunker.py            sentence_group / semantic / hybrid chunkers

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- **`diary_kg.module` (`DiaryKGAdapter`, `DiaryQueryResult`,
+  `DiarySnippetPack`) and `diary_kg.primitives`.** kg-rag federates DiaryKG
+  through its own adapter and never imported this copy. With it go the
+  top-level re-exports `CrossHit`, `CrossSnippet`, `KGEntry` and `KGKind`:
+  `from diary_kg import ...` now offers `DiaryKG` and `DEFAULT_MODEL`. Code
+  that needs the KGRAG types imports them from `kg_rag.primitives`.
+- The `new-kg-module` skill's adapter template, as in kg-rag: a new KG ships
+  no adapter of its own.
 - **`assets/brands.md`.** It was a copy of the fleet's brand notes and had
   fallen out of date. The README's brand section now points to the Art
   Techno style guide.
