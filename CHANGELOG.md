@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.103.0] - 2026-12-10
+
 ### Added
 
 - **`query()` and `pack()` keep the kg_utils contract** (kgmodule-utils
@@ -29,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Requires kgmodule-utils 0.35.0**, the release with the contract checks
   and `embedder=` on `KGModule`. `sentence-transformers` is capped below 6,
-  as kgmodule-utils caps it.
+  as kgmodule-utils caps it. The lock moves doc-kg from 0.30.0 to 0.31.0;
+  its floor stays at 0.29.0.
 
 ## [0.102.0] - 2026-12-09
 
