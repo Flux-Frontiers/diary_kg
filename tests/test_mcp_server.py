@@ -254,6 +254,22 @@ def test_query_and_pack_keep_the_kg_utils_contract(diary):
     assert check_pack(kg, "office navy whale", k=3) == []
 
 
+def test_query_embeds_with_the_embedder_it_is_given(diary, monkeypatch):
+    """One caller, one model: kg-rag hands every KG the embedder it already holds."""
+    from kg_utils.contract import check_embedder  # noqa: PLC0415
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("DiaryKG loaded a model of its own")
+
+    monkeypatch.setattr("doc_kg.kg.make_embedder", refuse)
+
+    def reopen(embedder):
+        return DiaryKG(diary, embedder=embedder)
+
+    assert check_embedder(reopen, _KeywordEmbedder(), "office navy") == []
+    assert reopen(_KeywordEmbedder()).pack("office navy", k=1)
+
+
 def test_results_are_lists_with_the_old_keys_beside_the_contract_keys(diary):
     kg = DiaryKG(diary)
     hits = kg.query("whale", k=2)

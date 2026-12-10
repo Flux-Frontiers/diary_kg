@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from kg_utils.embedder import Embedder
+
     from diary_kg.snapshots import DiarySnapshotManager
 
 from kg_utils.contract import NodeList
@@ -138,6 +140,8 @@ class DiaryKG:
     :param db_path: SQLite graph; ``None`` for ``<root>/.diarykg/graph.sqlite``.
     :param vectors_path: sqlite-vec store; ``None`` for
         ``<root>/.diarykg/vectors.sqlite``.
+    :param embedder: An embedder the caller already holds, used to embed
+        queries; ``None`` loads *model* on the first query.
     """
 
     KG_DIR = ".diarykg"
@@ -150,10 +154,12 @@ class DiaryKG:
         *,
         db_path: str | Path | None = None,
         vectors_path: str | Path | None = None,
+        embedder: Embedder | None = None,
     ) -> None:
         self.root = Path(root).resolve()
         self._source_file_override = source_file
         self._model = KNOWN_MODELS.get(model, model)
+        self._embedder = embedder
 
         self._kg_dir = self.root / self.KG_DIR
         self._corpus_dir = self._kg_dir / "corpus"
@@ -285,6 +291,7 @@ class DiaryKG:
             corpus_root=str(self._corpus_dir),
             db_path=str(self._db_path),
             model=self._model,
+            embedder=self._embedder,
             **self._dockg_vector_kwargs(),
         )
         return self._dockg

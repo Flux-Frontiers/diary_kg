@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drops results scoring below it. `pack()` takes `context` and ignores it:
   a snippet names the diary's source file, where the entry's lines are not
   recorded, so its `start` and `end` are None.
+- **`DiaryKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`, it
+  embeds queries with it and loads no model of its own, so kg-rag serves a
+  diary from the model it already holds. With none, nothing changes.
 
 ## [0.102.0] - 2026-12-09
 
