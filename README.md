@@ -271,6 +271,9 @@ kg = DiaryKG("/path/to/project")
 # Hybrid semantic + graph search
 hits = kg.query("what did Pepys think of the theatre?", k=12)
 
+# Drop results scoring below 0.6
+hits = kg.query("what did Pepys think of the theatre?", k=12, min_score=0.6)
+
 # Source-grounded snippet pack (list of dicts with content, metadata)
 snippets = kg.pack("Navy corruption", k=8)
 
@@ -293,6 +296,38 @@ The package exports the primary class and its default model:
 ```python
 from diary_kg import DiaryKG, DEFAULT_MODEL
 ```
+
+`query()` and `pack()` return a list of dicts. The list is a
+`kg_utils.contract.NodeList`, so `hits.nodes` is the list itself. Beside
+`score`, `source_file`, `timestamp` and `summary` (`content` in a pack),
+each result carries the keys the kg_utils contract names:
+
+| Key | Value |
+|---|---|
+| `id`, `kind` | The node id and its kind |
+| `name` | The entry's timestamp, else the source file |
+| `module_path` | The source file |
+| `docstring` | The summary (`query()` only) |
+| `relevance` | `semantic` is `score`, the fused dense and lexical score on the cosine scale; `score` is that divided by the best result's |
+| `snippet` | `path`, `text`, `start` and `end` (`pack()` only) |
+
+Both methods take `min_score`, which drops results scoring below it.
+`pack()` also takes `context` and ignores it: a snippet names the diary's
+source file, where the entry's lines are not recorded, so `start` and `end`
+are `None`.
+
+To share one loaded model between several KGs, pass `embedder=`. `DiaryKG`
+then embeds queries with it and loads no model of its own:
+
+```python
+from kg_utils.embedder import get_embedder
+
+embedder = get_embedder()               # BAAI/bge-small-en-v1.5
+kg = DiaryKG("/path/to/project", embedder=embedder)
+```
+
+Pass an embedder for the model the diary was built with. Without
+`embedder=`, `DiaryKG` loads its model on the first query.
 
 ---
 
@@ -336,10 +371,10 @@ diary_kg/
 
 ## Dependencies
 
-- `doc-kg[sqlite-vec] ≥ 0.26.0` — hybrid semantic + structural document knowledge graph
-- `kgmodule-utils ≥ 0.22.0` — shared embedding, model cache, and snapshot utilities
+- `doc-kg ≥ 0.29.0` — hybrid semantic + structural document knowledge graph
+- `kgmodule-utils[mcp] ≥ 0.35.0` — shared embedding, model cache, and snapshot utilities
 - `spacy ≥ 3.8` with `en_core_web_sm` model
-- `sentence-transformers ≥ 5.4`
+- `sentence-transformers ≥ 5.4.1`, below 6
 - `transformers ≥ 4.57`
 - `mcp ≥ 1.0` — Model Context Protocol SDK
 - `rich ≥ 14.3` — terminal output and progress bars

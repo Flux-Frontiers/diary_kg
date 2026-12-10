@@ -24,8 +24,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from kg_utils.embedder import Embedder
+
     from diary_kg.snapshots import DiarySnapshotManager
 
+from kg_utils.contract import NodeList
 from kg_utils.embed import DEFAULT_MODEL as DEFAULT_MODEL
 from kg_utils.embed import KNOWN_MODELS
 from kg_utils.embedder import wrap_embedder
@@ -47,6 +50,35 @@ def _parse_frontmatter(text: str) -> dict[str, str]:
             k, _, v = line.partition(": ")
             result[k.strip()] = v.strip()
     return result
+
+
+def _contract_keys(
+    node_id: str,
+    kind: str | None,
+    timestamp: str | None,
+    source: str,
+    score: float,
+    best: float,
+    hop: int,
+) -> dict[str, Any]:
+    """The kg_utils contract keys of one result, beside DiaryKG's own.
+
+    :param node_id: The node's ID.
+    :param kind: The node's kind in the graph.
+    :param timestamp: The entry's timestamp, used as its name.
+    :param source: The diary's source file.
+    :param score: The result's fused score, on the cosine scale.
+    :param best: The best score in this result set.
+    :param hop: Hops from the seed (0 for a seed).
+    :return: ``id``, ``kind``, ``name``, ``module_path`` and ``relevance``.
+    """
+    return {
+        "id": node_id,
+        "kind": kind or "chunk",
+        "name": timestamp or source,
+        "module_path": source,
+        "relevance": {"semantic": score, "score": score / best if best > 0 else 0.0, "hop": hop},
+    }
 
 
 def _temporal_for(timestamp: str | None) -> dict[str, str]:
@@ -108,6 +140,8 @@ class DiaryKG:
     :param db_path: SQLite graph; ``None`` for ``<root>/.diarykg/graph.sqlite``.
     :param vectors_path: sqlite-vec store; ``None`` for
         ``<root>/.diarykg/vectors.sqlite``.
+    :param embedder: An embedder the caller already holds, used to embed
+        queries; ``None`` loads *model* on the first query.
     """
 
     KG_DIR = ".diarykg"
@@ -120,10 +154,12 @@ class DiaryKG:
         *,
         db_path: str | Path | None = None,
         vectors_path: str | Path | None = None,
+        embedder: Embedder | None = None,
     ) -> None:
         self.root = Path(root).resolve()
         self._source_file_override = source_file
         self._model = KNOWN_MODELS.get(model, model)
+        self._embedder = embedder
 
         self._kg_dir = self.root / self.KG_DIR
         self._corpus_dir = self._kg_dir / "corpus"
@@ -255,6 +291,7 @@ class DiaryKG:
             corpus_root=str(self._corpus_dir),
             db_path=str(self._db_path),
             model=self._model,
+            embedder=self._embedder,
             **self._dockg_vector_kwargs(),
         )
         return self._dockg
@@ -697,6 +734,7 @@ class DiaryKG:
         hop: int,
         rels: tuple[str, ...] | list[str] | None,
         max_nodes: int | None,
+        min_score: float = 0.0,
     ) -> list[tuple[str, float, int, str]]:
         """Rank the fused chunk seeds, then the nodes *hop* graph hops from them.
 
@@ -710,6 +748,7 @@ class DiaryKG:
         :param hop: Graph hops to expand from the seeds (0-5).
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
         :param max_nodes: Most results, seeds included; ``None`` for no cap.
+        :param min_score: Drop results scoring below this, before the cap.
         :return: ``(node_id, score, hop, via_seed)`` tuples, best first.
         :raises ValueError: If *hop* or *max_nodes* is out of range.
         """
@@ -733,17 +772,19 @@ class DiaryKG:
                 (nid, seed_score[m.via_seed] / (1 + m.best_hop), m.best_hop, m.via_seed)
                 for nid, m in reached
             ]
+        ranked = [r for r in ranked if r[1] >= min_score]
         return ranked if max_nodes is None else ranked[:max_nodes]
 
     def query(
         self,
         q: str,
         k: int = 8,
+        min_score: float = 0.0,
         *,
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> NodeList:
         """Semantic search over the diary corpus.
 
         Hybrid dense + lexical (BM25) search over chunk nodes, with scores and
@@ -753,43 +794,55 @@ class DiaryKG:
 
         :param q: Natural-language query string.
         :param k: Number of chunk seeds.
+        :param min_score: Drop results scoring below this.
         :param hop: Graph hops to expand from the seeds (0-5, default 0: seeds only).
         :param max_nodes: Most results, seeds included; ``None`` for no cap.
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
-        :return: List of result dicts with keys: ``score``, ``summary``,
-            ``source_file``, ``timestamp``, ``category``, ``context``,
-            ``metadata`` (the shared temporal contract, for federated
-            time-scoped queries), ``node_id``, ``hop`` (0 for a seed) and
-            ``via_seed``.
+        :return: A list (whose ``.nodes`` is itself) of result dicts with keys:
+            ``score``, ``summary``, ``source_file``, ``timestamp``,
+            ``category``, ``context``, ``metadata`` (the shared temporal
+            contract, for federated time-scoped queries), ``node_id``, ``hop``
+            (0 for a seed) and ``via_seed``; and the kg_utils contract keys
+            ``id``, ``kind``, ``name`` (the timestamp, else the source file),
+            ``docstring`` (the summary), ``module_path`` (the source file) and
+            ``relevance``. ``relevance.semantic`` is ``score``, the fused
+            dense and lexical score on the cosine scale; ``relevance.score``
+            is that over the best result's.
         """
         import sqlite3  # pylint: disable=import-outside-toplevel
 
         dockg = self._load_dockg()
         sf = self.source_file
 
-        ranked = self._ranked(dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes)
+        ranked = self._ranked(
+            dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes, min_score=min_score
+        )
         if not ranked:
-            return []
+            return NodeList()
 
-        hits = []
+        best = max(score for _, score, _, _ in ranked)
+        hits = NodeList()
         with sqlite3.connect(str(self._db_path)) as con:
             for node_id, score, hops, via_seed in ranked:
                 row = con.execute(
                     """
-                    SELECT text, timestamp, category, context, diary_source_file, file_path
+                    SELECT text, timestamp, category, context, diary_source_file, file_path, kind
                       FROM nodes WHERE id=?
                     """,
                     (node_id,),
                 ).fetchone()
                 if not row:
                     continue
-                text, timestamp, category, context, diary_sf, file_path = row
+                text, timestamp, category, context, diary_sf, file_path, kind = row
+                source = diary_sf or sf or file_path or ""
                 hits.append(
                     {
+                        **_contract_keys(node_id, kind, timestamp, source, score, best, hops),
+                        "docstring": (text or "")[:120],
                         "node_id": node_id,
                         "score": score,
                         "summary": (text or "")[:120],
-                        "source_file": diary_sf or sf or file_path or "",
+                        "source_file": source,
                         "timestamp": timestamp or "",
                         "category": category or "",
                         "context": context or "",
@@ -804,50 +857,67 @@ class DiaryKG:
         self,
         q: str,
         k: int = 8,
+        context: int = 5,
+        min_score: float = 0.0,
         *,
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> NodeList:
         """Return source snippets for LLM ingestion.
 
         :param q: Natural-language query string.
         :param k: Number of chunk seeds.
+        :param context: Accepted for the kg_utils contract. A snippet names the
+            diary's source file, where the entry's line span is not recorded,
+            so there are no lines to widen and this has no effect.
+        :param min_score: Drop results scoring below this.
         :param hop: Graph hops to expand from the seeds (0-5, default 0: seeds only).
         :param max_nodes: Most snippets, seeds included; ``None`` for no cap.
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
-        :return: List of snippet dicts with keys: ``content``, ``source_file``,
-            ``timestamp``, ``score``, ``node_id``, ``hop``, ``via_seed``, and
-            ``metadata`` carrying the shared temporal contract.
+        :return: A list (whose ``.nodes`` is itself) of snippet dicts with
+            keys: ``content``, ``source_file``, ``timestamp``, ``score``,
+            ``node_id``, ``hop``, ``via_seed``, and ``metadata`` carrying the
+            shared temporal contract; and the kg_utils contract keys ``id``,
+            ``kind``, ``name``, ``module_path``, ``relevance`` and
+            ``snippet`` (``path`` the source file, ``text`` the content,
+            ``start`` and ``end`` None).
         """
+        del context  # no line span to widen
         import sqlite3  # pylint: disable=import-outside-toplevel
 
         dockg = self._load_dockg()
         sf = self.source_file
 
-        ranked = self._ranked(dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes)
+        ranked = self._ranked(
+            dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes, min_score=min_score
+        )
         if not ranked:
-            return []
+            return NodeList()
 
-        snippets = []
+        best = max(score for _, score, _, _ in ranked)
+        snippets = NodeList()
         with sqlite3.connect(str(self._db_path)) as con:
             for node_id, score, hops, via_seed in ranked:
                 row = con.execute(
                     """
-                    SELECT text, timestamp, diary_source_file, file_path
+                    SELECT text, timestamp, diary_source_file, file_path, kind
                       FROM nodes WHERE id=?
                     """,
                     (node_id,),
                 ).fetchone()
                 if not row:
                     continue
-                text, timestamp, diary_sf, file_path = row
+                text, timestamp, diary_sf, file_path, kind = row
+                source = diary_sf or sf or file_path or ""
                 snippets.append(
                     {
+                        **_contract_keys(node_id, kind, timestamp, source, score, best, hops),
+                        "snippet": {"path": source, "text": text or "", "start": None, "end": None},
                         "node_id": node_id,
                         "score": score,
                         "content": text or "",
-                        "source_file": diary_sf or sf or file_path or "",
+                        "source_file": source,
                         "timestamp": timestamp or "",
                         "metadata": _temporal_for(timestamp),
                         "hop": hops,
