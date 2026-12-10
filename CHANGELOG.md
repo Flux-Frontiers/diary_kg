@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   embeds queries with it and loads no model of its own, so kg-rag serves a
   diary from the model it already holds. With none, nothing changes.
 
+### Changed
+
+- **Requires kgmodule-utils 0.35.0**, the release with the contract checks
+  and `embedder=` on `KGModule`. `sentence-transformers` is capped below 6,
+  as kgmodule-utils caps it.
+
 ## [0.102.0] - 2026-12-09
 
 ### Removed
