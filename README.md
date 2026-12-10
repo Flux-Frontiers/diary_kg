@@ -299,8 +299,8 @@ from diary_kg import DiaryKG, DEFAULT_MODEL
 
 `query()` and `pack()` return a list of dicts. The list is a
 `kg_utils.contract.NodeList`, so `hits.nodes` is the list itself. Beside
-`score`, `summary`, `source_file` and `timestamp`, each result carries the
-keys the kg_utils contract names:
+`score`, `source_file`, `timestamp` and `summary` (`content` in a pack),
+each result carries the keys the kg_utils contract names:
 
 | Key | Value |
 |---|---|
