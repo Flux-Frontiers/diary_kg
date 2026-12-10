@@ -1,0 +1,137 @@
+{
+  "key": "0.102.0",
+  "branch": "release/0.102.0",
+  "timestamp": "2026-12-10T01:41:22.297183+00:00",
+  "version": "0.102.0",
+  "subject": "repo:diary-kg",
+  "tool": "pycode-kg",
+  "tool_version": "0.30.0",
+  "tree_hash": "b3c530250d70cacee382153f01b9ab34b636361e",
+  "metrics": {
+    "db_path": ".pycodekg/graph.sqlite",
+    "total_nodes": 2966,
+    "meaningful_nodes": 177,
+    "total_edges": 2245,
+    "node_counts": {
+      "class": 13,
+      "function": 83,
+      "method": 61,
+      "module": 20,
+      "symbol": 2789
+    },
+    "edge_counts": {
+      "ATTR_ACCESS": 789,
+      "CALLS": 1043,
+      "CONTAINS": 157,
+      "IMPORTS": 202,
+      "INHERITS": 3,
+      "RESOLVES_TO": 51
+    },
+    "module_count": 20,
+    "class_count": 13,
+    "function_count": 83,
+    "method_count": 61,
+    "docstring_coverage": 0.836,
+    "snapshot_count": 3,
+    "module_node_counts": {
+      "src/diary_kg/__init__.py": 3,
+      "src/diary_kg/cli.py": 305,
+      "src/diary_kg/kg.py": 486,
+      "src/diary_kg/layout_temporal.py": 89,
+      "src/diary_kg/layout_tree.py": 97,
+      "src/diary_kg/loader.py": 57,
+      "src/diary_kg/mcp_server.py": 68,
+      "src/diary_kg/scene.py": 97,
+      "src/diary_kg/snapshots.py": 32,
+      "src/diary_transformer/__init__.py": 2,
+      "src/diary_transformer/chunker.py": 94,
+      "src/diary_transformer/classifier.py": 87,
+      "src/diary_transformer/cli.py": 178,
+      "src/diary_transformer/diary_embedder.py": 194,
+      "src/diary_transformer/features.py": 133,
+      "src/diary_transformer/models.py": 4,
+      "src/diary_transformer/parser.py": 37,
+      "src/diary_transformer/state.py": 107,
+      "src/diary_transformer/topic_classifier.py": 91,
+      "src/diary_transformer/transformer.py": 293
+    },
+    "coverage_documented": 148,
+    "coverage_total": 177,
+    "critical_issues": 3,
+    "complexity_median": 3
+  },
+  "hotspots": [
+    {
+      "name": "fn:src/diary_kg/cli.py:_kg",
+      "callers": 10,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG._read_config",
+      "callers": 6,
+      "callees": 0,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG._load_dockg",
+      "callers": 5,
+      "callees": 2,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG._snapshot_mgr",
+      "callers": 4,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG.is_built",
+      "callers": 4,
+      "callees": 0,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG.close",
+      "callers": 3,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG._dockg_vector_kwargs",
+      "callers": 3,
+      "callees": 0,
+      "risk_level": "low"
+    },
+    {
+      "name": "fn:src/diary_kg/kg.py:_temporal_for",
+      "callers": 3,
+      "callees": 0,
+      "risk_level": "low"
+    },
+    {
+      "name": "m:src/diary_kg/kg.py:DiaryKG.source_file",
+      "callers": 3,
+      "callees": 1,
+      "risk_level": "low"
+    },
+    {
+      "name": "fn:src/diary_kg/kg.py:_parse_frontmatter",
+      "callers": 3,
+      "callees": 0,
+      "risk_level": "low"
+    }
+  ],
+  "issues": [
+    "[WARN] 4 dead-code candidates found (`topic_classifier.py:classify_with_confidence`, `topic_classifier.py:RuleSet`, `kg.py:_source_from_node`, `kg.py:_timestamp_from_node`) -- no callers in code or tests; verify against downstream consumers, then remove or archive",
+    "[INFO] 10 definitions are unused in production code but exercised by tests -- likely public API for downstream packages; not counted against the quality grade",
+    "[WARN] `kg.py` has 39 functions/methods/classes -- consider splitting into focused submodules"
+  ],
+  "vs_previous": null,
+  "vs_baseline": {
+    "nodes": -5245,
+    "edges": -9331,
+    "coverage_delta": 0.46799999999999997,
+    "critical_issues_delta": 1
+  }
+}
