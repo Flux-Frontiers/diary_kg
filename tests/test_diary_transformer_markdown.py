@@ -1,0 +1,236 @@
+"""
+test_diary_transformer_markdown.py
+
+Unit tests for diary_transformer.markdown — reading a folder of dated Markdown
+files and splitting its sections into chunks.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime
+
+import pytest
+import spacy
+from doc_kg.kg import DocKG
+
+from diary_kg.kg import DiaryKG, _parse_frontmatter
+from diary_transformer import DiaryTransformer
+from diary_transformer.markdown import MARKDOWN, chunk_markdown, parse_markdown_journal
+from diary_transformer.topic_classifier import TopicClassifier
+
+DAY = """# 2026-12-11 -- the forest runs on iPad
+
+**A summary of the day.**
+
+## app: the forest on iPad
+
+- **Touch.** The left thumb drives.
+  A pinch zooms.
+- **The hang.** An empty list froze the GPU.
+
+### Measured
+
+| Device | Frames |
+| --- | --- |
+| iPad | 74 |
+
+## Commands
+
+```bash
+## not a heading
+make forest
+```
+
+## Nothing here
+"""
+
+
+@pytest.fixture
+def journal(tmp_path):
+    folder = tmp_path / "journal"
+    (folder / ".hidden").mkdir(parents=True)
+    (folder / "2026-12-11.md").write_text(DAY, encoding="utf-8")
+    (folder / "2026-04-14_week.md").write_text("# A week\n\nOnly a summary.\n", encoding="utf-8")
+    (folder / "trip.md").write_text("---\ndate: 2026-05-02\n---\n# Trip\n\nBy train.\n", "utf-8")
+    (folder / "README.md").write_text("# Read me\n\nNot an entry.\n", encoding="utf-8")
+    (folder / ".hidden" / "2026-01-01.md").write_text("# No\n\nHidden.\n", encoding="utf-8")
+    return folder
+
+
+class TestParseMarkdownJournal:
+    def test_one_entry_per_section_oldest_first(self, journal):
+        entries = parse_markdown_journal(journal)
+        assert [(e.timestamp, e.category) for e in entries] == [
+            (datetime(2026, 4, 14), "A week"),
+            (datetime(2026, 5, 2), "Trip"),
+            (datetime(2026, 12, 11), "2026-12-11 -- the forest runs on iPad"),
+            (datetime(2026, 12, 11), "app: the forest on iPad"),
+            (datetime(2026, 12, 11), "Commands"),
+        ]
+        assert {e.original_type for e in entries} == {MARKDOWN}
+
+    def test_each_entry_cites_its_own_file(self, journal):
+        entries = parse_markdown_journal(journal, "notes/journal/")
+        assert entries[0].source_file == "notes/journal/2026-04-14_week.md"
+        assert entries[-1].source_file == "notes/journal/2026-12-11.md"
+
+    def test_undated_files_are_named_not_dropped_silently(self, journal, capsys):
+        parse_markdown_journal(journal)
+        assert "Skipped 1 undated file(s): README.md" in capsys.readouterr().out
+
+    def test_heading_marks_inside_code_are_code(self, journal):
+        commands = parse_markdown_journal(journal)[-1]
+        assert "## not a heading\nmake forest" in commands.content
+
+    def test_impossible_date_is_undated(self, tmp_path):
+        (tmp_path / "2026-13-45.md").write_text("# Bad\n\nText.\n", encoding="utf-8")
+        assert parse_markdown_journal(tmp_path) == []
+
+
+class TestChunkMarkdown:
+    def _section(self, journal, heading):
+        return next(e for e in parse_markdown_journal(journal) if e.category == heading).content
+
+    def test_every_chunk_opens_with_its_heading_path(self, journal):
+        body = self._section(journal, "app: the forest on iPad")
+        chunks = chunk_markdown("app", body, 512)
+        assert [c.split("\n")[0] for c in chunks] == ["app", "app > Measured"]
+
+    def test_list_items_keep_their_continuation_lines(self, journal):
+        body = self._section(journal, "app: the forest on iPad")
+        chunks = chunk_markdown("app", body, 60)
+        assert chunks[0] == "app\n\n- **Touch.** The left thumb drives.\n  A pinch zooms."
+        assert chunks[1] == "app\n\n- **The hang.** An empty list froze the GPU."
+
+    def test_indented_paragraph_after_a_blank_stays_in_its_item(self):
+        chunks = chunk_markdown("H", "- first\n\n  more of it\n- second", 24)
+        assert len(chunks) == 2
+        assert "more of it" in chunks[0]
+
+    def test_long_table_repeats_its_header(self):
+        rows = [f"| row {i} | {i} |" for i in range(6)]
+        chunks = chunk_markdown("H", "\n".join(["| a | b |", "| --- | --- |", *rows]), 60)
+        assert len(chunks) > 1
+        assert all("| a | b |\n| --- | --- |" in c for c in chunks)
+        assert [r for r in rows if not any(r in c for c in chunks)] == []
+
+    def test_long_prose_splits_between_sentences(self):
+        chunks = chunk_markdown("H", "One is here. Two is here. Three is here.", 26)
+        assert chunks == ["H\n\nOne is here. Two is here.", "H\n\nThree is here."]
+
+    def test_blank_line_in_code_does_not_split_it(self):
+        code = "```python\na = 1\n\nb = 2\n```"
+        assert chunk_markdown("H", f"Before.\n{code}\nAfter.", 30) == [
+            "H\n\nBefore.",
+            f"H\n\n{code}",
+            "H\n\nAfter.",
+        ]
+
+    def test_no_text_is_lost(self, journal):
+        for entry in parse_markdown_journal(journal):
+            joined = " ".join(chunk_markdown("H", entry.content, 40)).split()
+            kept = [w for w in entry.content.replace("### ", "").split() if w not in joined]
+            assert kept == []
+
+
+def test_ingest_writes_every_chunk_with_its_own_file(journal, tmp_path, monkeypatch):
+    """Only the model load is replaced; parsing, topics and files are real."""
+    topics = tmp_path / "topics.yaml"
+    topics.write_text("categories:\n  app: [ipad]\n", encoding="utf-8")
+
+    def without_models(self):
+        self.nlp, self.sentence_model = spacy.blank("en"), None
+        self.topic_classifier = TopicClassifier(str(topics))
+
+    monkeypatch.setattr(DiaryTransformer, "_init_models", without_models)
+    items = "\n".join(f"- Item {i} on its own line." for i in range(9))
+    (journal / "2026-12-12.md").write_text(f"# Day\n\n## Long\n\n{items}\n", encoding="utf-8")
+    (journal / "2026-12-13.md").write_text("# Day\n\n```\n# a comment\n```\n", encoding="utf-8")
+    corpus = tmp_path / "corpus"
+    transformer = DiaryTransformer(max_chunk_length=40)
+    written = transformer.ingest_to_corpus(
+        str(journal), str(corpus), batch_size=0, max_chunks_per_entry=3, source_file="journal"
+    )
+
+    texts = [p.read_text(encoding="utf-8") for p in sorted(corpus.glob("*.md"))]
+    assert len(texts) == written
+    assert {_parse_frontmatter(t)["source_file"] for t in texts} == {
+        f"journal/{name}"
+        for name in (
+            "2026-04-14_week.md",
+            "2026-12-11.md",
+            "2026-12-12.md",
+            "2026-12-13.md",
+            "trip.md",
+        )
+    }
+    assert sum("\nLong\n" in t for t in texts) == 9  # past the cap of 3
+    assert {_parse_frontmatter(t)["category"] for t in texts} == {"app", "general"}
+    assert "\n # a comment\n" in texts[-1]  # DocKG would read it as a heading
+    assert not list(tmp_path.glob("*_chunks.*"))
+
+
+def test_folder_without_dated_files_keeps_the_index(tmp_path):
+    """A mistyped --source must fail before the wipe, not after it."""
+    (tmp_path / "notes").mkdir()
+    (tmp_path / "notes" / "README.md").write_text("# Undated\n", encoding="utf-8")
+    kg = DiaryKG(tmp_path, source_file="notes")
+    kg.db_path.parent.mkdir()
+    kg.db_path.write_text("the old index", encoding="utf-8")
+    with pytest.raises(ValueError, match="No dated Markdown files"):
+        kg.build(wipe=True)
+    assert kg.db_path.read_text(encoding="utf-8") == "the old index"
+
+
+class _LengthEmbedder:
+    """A model-free embedder: the index step is under test, not the ranking."""
+
+    dim = 2
+
+    def embed_texts(self, texts, encode_batch_size: int = 128):
+        return [[1.0, float(len(t))] for t in texts]
+
+    def embed_query(self, query: str):
+        return self.embed_texts([query])[0]
+
+
+def test_index_holds_whole_chunks_without_frontmatter(tmp_path):
+    """DocKG must not re-split a Markdown chunk or index its frontmatter."""
+    (tmp_path / "journal").mkdir()
+    kg_dir = tmp_path / ".diarykg"
+    corpus = kg_dir / "corpus"
+    corpus.mkdir(parents=True)
+    (kg_dir / "config.json").write_text(json.dumps({"source_file": "journal"}), encoding="utf-8")
+    body = "app\n\n" + "\n".join(f"- Item {i} says something. And more." for i in range(40))
+    (corpus / "entry_0000_chunk_0.md").write_text(
+        "---\nsource_file: journal/2026-12-11.md\ntimestamp: 2026-12-11T00:00\n---\n\n"
+        + body
+        + "\n",
+        encoding="utf-8",
+    )
+    kg = DiaryKG(tmp_path)
+    dockg = DocKG(
+        str(corpus),
+        str(kg.db_path),
+        embedder=_LengthEmbedder(),
+        **kg._dockg_vector_kwargs(),
+        **kg._dockg_chunk_kwargs(),
+    )
+    kg._build_dockg(dockg, discover_similar=False)
+    assert dockg.store.search_lexical("timestamp", limit=5) == []
+    assert len(dockg.store.search_lexical("something", limit=5)) == 1
+    dockg.close()
+    con = sqlite3.connect(kg.db_path)
+    assert con.execute("SELECT text FROM nodes WHERE kind='chunk'").fetchall() == [(body,)]
+    con.close()
+
+
+def test_topic_keywords_with_punctuation_match(tmp_path):
+    """clean_text strips "_" and "-" from the text, so the keyword must lose them too."""
+    topics = tmp_path / "topics.yaml"
+    topics.write_text("categories:\n  doc_kg: [doc_kg]\n  apps: [on-device]\n", encoding="utf-8")
+    classifier = TopicClassifier(str(topics))
+    assert classifier.classify("doc_kg: a fix") == {"doc_kg": 1.0}
+    assert classifier.classify("an on-device model") == {"apps": 1.0}

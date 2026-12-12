@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -133,9 +134,10 @@ class DiaryKG:
 
     :param root: Project root directory.  The ``.diarykg/`` storage directory
         is created here.
-    :param source_file: Relative path to the diary ``.txt`` source inside
-        *root*.  Required for the first ``build()``; subsequent calls read it
-        from ``config.json`` when omitted.
+    :param source_file: Relative path inside *root* to the diary ``.txt``
+        source, or to a folder of dated Markdown files.  Required for the
+        first ``build()``; subsequent calls read it from ``config.json`` when
+        omitted.
     :param model: Sentence-transformer model name or alias.
     :param db_path: SQLite graph; ``None`` for ``<root>/.diarykg/graph.sqlite``.
     :param vectors_path: sqlite-vec store; ``None`` for
@@ -334,12 +336,14 @@ class DiaryKG:
 
         :param batch_size: Entries to sample (``0`` = all).
         :param seed: RNG seed for reproducible sampling.
-        :param max_chunks_per_entry: Max chunks emitted per diary entry.
+        :param max_chunks_per_entry: Max chunks emitted per entry of a text
+            diary. Markdown entries keep every chunk.
         :param chunking_strategy: ``sentence_group`` | ``semantic`` | ``hybrid``.
         :param chunk_size: Max characters per chunk.
         :param sentences_per_chunk: Sentences per chunk for sentence_group/hybrid.
         :param workers: Parallel workers for feature extraction.
-        :param topics_file: Path to YAML topics override.
+        :param topics_file: Path to YAML topics override. Remembered in
+            ``config.json``, so a later build without it uses the same topics.
         :param wipe: Delete existing corpus + DBs before rebuilding.
         :param embed_cache: Path for the JSON embedding cache written by
             ``diary_embedder``.  Pass ``None`` (default) to skip.
@@ -347,7 +351,8 @@ class DiaryKG:
             (default: ``BAAI/bge-small-en-v1.5``).
         :param embed_workers: Parallel workers for embedding (0 = cpu_count).
         :return: Number of ``.md`` chunk files written.
-        :raises ValueError: If no source file is configured.
+        :raises ValueError: If no source file is configured, or the source is
+            a folder with no dated Markdown files.
         """
         sf = self.source_file
         if not sf:
@@ -361,9 +366,23 @@ class DiaryKG:
         if not src_path.exists():
             raise FileNotFoundError(f"Source file not found: {sf}")
 
+        if topics_file:
+            topics_file = str(Path(topics_file).resolve())
+        else:
+            topics_file = self._read_config().get("topics_file")
+        if topics_file and not Path(topics_file).exists():
+            raise FileNotFoundError(f"Topics file not found: {topics_file}")
+
         # Load the NLP models before wiping: DiaryTransformer exits when the
         # spaCy model is missing, and a wipe ahead of that leaves no index.
         from diary_transformer import DiaryTransformer  # pylint: disable=import-outside-toplevel
+        from diary_transformer.markdown import (  # pylint: disable=import-outside-toplevel
+            dated_files,
+        )
+
+        # Also before wiping: a mistyped folder would leave an empty index.
+        if src_path.is_dir() and not dated_files(src_path)[0]:
+            raise ValueError(f"No dated Markdown files in {src_path}")
 
         dt = DiaryTransformer(
             max_chunk_length=chunk_size,
@@ -425,8 +444,9 @@ class DiaryKG:
                 model=self._model,
                 embedder=shared_embedder,
                 **self._dockg_vector_kwargs(),
+                **self._dockg_chunk_kwargs(),
             )
-            dockg.build(wipe=True)
+            self._build_dockg(dockg)
             self._dockg = dockg
         except ImportError:
             # Fallback: invoke dockg CLI
@@ -461,6 +481,7 @@ class DiaryKG:
                 "batch_size": batch_size,
                 "chunking_strategy": chunking_strategy,
                 "chunk_size": chunk_size,
+                "topics_file": topics_file,
             }
         )
 
@@ -497,8 +518,9 @@ class DiaryKG:
                 db_path=str(self._db_path),
                 model=self._model,
                 **self._dockg_vector_kwargs(),
+                **self._dockg_chunk_kwargs(),
             )
-            dockg.build(wipe=True, discover_similar=False)
+            self._build_dockg(dockg, discover_similar=False)
             self._dockg = dockg
         except ImportError:
             import subprocess  # pylint: disable=import-outside-toplevel
@@ -521,6 +543,50 @@ class DiaryKG:
         print(f"Injected {n_edges} classifier HAS_TOPIC edges.")
         n_enriched = self._enrich_metadata()
         print(f"Enriched {n_enriched} chunk nodes with diary metadata.")
+
+    def _is_markdown(self) -> bool:
+        """True if the source is a folder of Markdown files, not a text diary."""
+        return self.source_path is not None and self.source_path.is_dir()
+
+    def _dockg_chunk_kwargs(self) -> dict[str, Any]:
+        """Return the ``DocKG`` kwargs that keep a Markdown chunk file whole.
+
+        Those files are already chunks, split where the Markdown allows it.
+        DocKG's default chunker would split them again, by sentence.
+
+        :return: Keyword arguments for :class:`~doc_kg.kg.DocKG`.
+        """
+        if not self._is_markdown():
+            return {}
+        return {"chunk_strategy": "fixed", "chunk_size": sys.maxsize}
+
+    def _build_dockg(self, dockg: Any, *, discover_similar: bool = True) -> None:
+        """Build the DocKG graph, then its vectors.
+
+        DocKG reads a chunk file's frontmatter as text. For a Markdown journal
+        it is taken back out before anything is embedded, so results and
+        vectors hold only what the author wrote.
+
+        :param dockg: The DocKG to build.
+        :param discover_similar: Link similar chunks after indexing.
+        """
+        if not self._is_markdown():
+            dockg.build(wipe=True, discover_similar=discover_similar)
+            return
+        import sqlite3  # pylint: disable=import-outside-toplevel
+
+        dockg.build_graph(wipe=True)
+        with sqlite3.connect(str(self._db_path)) as con:
+            rows = con.execute(
+                "SELECT id, text FROM nodes WHERE text LIKE '---%' AND kind IN ('chunk', 'document')"
+            ).fetchall()
+            con.executemany(
+                "UPDATE nodes SET text=? WHERE id=?",
+                [(_FM_RE.sub("", text).strip(), node_id) for node_id, text in rows],
+            )
+        con.close()
+        dockg.store.rebuild_fts()
+        dockg.build_index(wipe=True, discover_similar=discover_similar)
 
     def _inject_topic_edges(self) -> int:
         """Inject classifier-derived topic nodes and HAS_TOPIC edges into the graph.

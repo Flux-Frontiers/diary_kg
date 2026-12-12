@@ -71,7 +71,7 @@ def cli():
     "-s",
     "source_file",
     default=None,
-    help="Diary .txt path relative to ROOT (required on first build).",
+    help="Diary .txt file, or folder of dated .md files, relative to ROOT (required on first build).",
 )
 @click.option(
     "--update",
@@ -83,7 +83,11 @@ def cli():
 )
 @click.option("--seed", default=None, type=int, help="RNG seed.")
 @click.option(
-    "--max-chunks", "-m", default=3, show_default=True, help="Max chunks per diary entry."
+    "--max-chunks",
+    "-m",
+    default=3,
+    show_default=True,
+    help="Max chunks per entry of a .txt diary. Markdown entries keep every chunk.",
 )
 @click.option(
     "--chunking",
@@ -95,7 +99,9 @@ def cli():
 @click.option(
     "--workers", "-w", default=1, show_default=True, help="Parallel workers for feature extraction."
 )
-@click.option("--topics-file", default=None, help="YAML topics override.")
+@click.option(
+    "--topics-file", default=None, help="YAML topics override, remembered for later builds."
+)
 @click.option(
     "--snapshot", "save_snapshot", is_flag=True, help="Capture a snapshot after a successful build."
 )
@@ -121,6 +127,7 @@ def build(
 
     \b
         diarykg build . --source pepys_diary.txt
+        diarykg build . --source journal/ --topics-file topics.yaml
         diarykg build . --source pepys_diary.txt --update --batch-size 0
         diarykg build /projects/pepys --source pepys_diary.txt --snapshot
     """
