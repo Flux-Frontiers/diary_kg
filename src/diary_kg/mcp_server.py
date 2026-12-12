@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from kg_utils.mcp import Context, KGServer, kg_from, make_server
+from kg_utils.validation import bounded_int
 
 from diary_kg import __version__
 from diary_kg.kg import DEFAULT_MODEL, DiaryKG
@@ -49,6 +50,10 @@ PREAMBLE = (
     "(adjacent entries), SIMILAR_TO, HAS_TOPIC, MENTIONS_ENTITY, HAS_KEYWORD.\n\n"
     "## Recommended workflows\n\n"
     "- **Orientation**: stats (entry count, temporal span, topic distribution)\n"
+    "- **What happened in a period**: entries(date_from='2026-10', date_to='2026-10') "
+    "lists every entry; nothing is ranked or left out\n"
+    "- **A subject inside a period**: query or pack with the same dates. Dates are ISO: "
+    "turn 'last October' into 2026-10 first\n"
     "- **Find entries on a subject**: query → get_node\n"
     "- **Read them**: pack with a descriptive query\n"
     "- **Read around an entry**: neighbors(node_id, rels=['NEXT']) for the entries "
@@ -71,6 +76,8 @@ def query(
     hop: int = 0,
     max_nodes: int = 25,
     rels: list[str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     *,
     ctx: Context,
 ) -> dict[str, Any]:
@@ -86,8 +93,12 @@ def query(
         the seeds alone).
     :param max_nodes: Most results, seeds included (default 25).
     :param rels: Edge types to expand along when hop > 0; omit for the defaults.
+    :param date_from: Search only entries from this date on (2026, 2026-10 or 2026-10-06).
+    :param date_to: Last date, inclusive: 2026-10 is all of October.
     """
-    hits = kg_from(ctx).query(q, k=k, hop=hop, max_nodes=max_nodes, rels=rels)
+    hits = kg_from(ctx).query(
+        q, k=k, hop=hop, max_nodes=max_nodes, rels=rels, date_from=date_from, date_to=date_to
+    )
     return {"query": q, "hits": hits}
 
 
@@ -97,6 +108,8 @@ def pack(
     hop: int = 0,
     max_nodes: int = 15,
     rels: list[str] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
     *,
     ctx: Context,
 ) -> str:
@@ -108,8 +121,12 @@ def pack(
     :param hop: Graph hops to bring along from each seed (0-5, default 0).
     :param max_nodes: Most entries, seeds included (default 15).
     :param rels: Edge types to expand along when hop > 0; omit for the defaults.
+    :param date_from: Search only entries from this date on (2026, 2026-10 or 2026-10-06).
+    :param date_to: Last date, inclusive: 2026-10 is all of October.
     """
-    snippets = kg_from(ctx).pack(q, k=k, hop=hop, max_nodes=max_nodes, rels=rels)
+    snippets = kg_from(ctx).pack(
+        q, k=k, hop=hop, max_nodes=max_nodes, rels=rels, date_from=date_from, date_to=date_to
+    )
     if not snippets:
         return f"_No diary snippets found for query: {q!r}_"
 
@@ -123,6 +140,29 @@ def pack(
         parts.append(header)
         parts.append(f"```\n{s.get('content', '')}\n```")
     return "\n\n".join(parts)
+
+
+def entries(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    limit: int = 100,
+    *,
+    ctx: Context,
+) -> dict[str, Any]:
+    """
+    List the diary's entries for a period in date order, with titles, openings and headings.
+
+    Answers "what happened in October": nothing is ranked. To search for a
+    subject inside a period, give the same dates to ``query`` or ``pack``.
+
+    :param date_from: First date (2026, 2026-10 or 2026-10-06); omit for the start.
+    :param date_to: Last date, inclusive: 2026-10 is all of October; omit for the end.
+    :param limit: Most entries returned (1-500, default 100). ``total`` counts
+        them all, so a larger total means the list was cut.
+    """
+    bounded_int("limit", limit, 1, 500)
+    found = kg_from(ctx).entries(date_from, date_to)
+    return {"total": len(found), "entries": found[:limit]}
 
 
 def build_server(
@@ -153,6 +193,7 @@ def build_server(
     server.canonical("stats")(stats)
     server.canonical("query")(query)
     server.canonical("pack")(pack)
+    server.tool()(entries)
     return server
 
 

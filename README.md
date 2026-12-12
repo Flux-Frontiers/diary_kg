@@ -132,6 +132,7 @@ The `diarykg` console script is the entry point; the MCP server is its `mcp` sub
 | `diarykg reindex` | Rebuild the sqlite-vec + SQLite index from the existing corpus (skips ingest) |
 | `diarykg query <QUERY>` | Hybrid semantic + graph search; returns ranked hits |
 | `diarykg pack <QUERY>` | Source-grounded Markdown snippet pack for LLM context |
+| `diarykg entries` | List every entry of a period in date order, with its headings |
 | `diarykg analyze` | Generate a Markdown analysis report for the corpus |
 | `diarykg status` | KG health check and build metadata, without loading the full DB |
 | `diarykg snapshot save` | Capture point-in-time corpus metrics |
@@ -167,7 +168,7 @@ Chunking strategies: `sentence_group` (default), `semantic`, `hybrid`. Custom to
 diarykg build --source journal --topics-file journal/topics.yaml
 ```
 
-- **Dates.** A file is dated by a `YYYY-MM-DD` at the start of its name (`2026-12-11.md`, `2026-04-14_week.md`), or by `date:` in its YAML frontmatter. Files with neither, such as a README, are skipped and listed.
+- **Dates.** A file is dated by a `YYYY-MM-DD` at the start of its name (`2026-12-11.md`, `2026-04-14_week.md`), or by `date:` in its YAML frontmatter. Files with neither, such as a README, are skipped and listed. A file named `YYYY-MM-DD_week.md` covers the seven days from its date; any other file covers one day.
 - **Entries.** Each level 1 or 2 section is one entry, and results cite the file it came from.
 - **Chunks.** Text breaks between paragraphs, list items, table rows and lines of code. Every chunk opens with its section heading, and every chunk is kept. `--chunking` and `--max-chunks` apply to plain-text diaries only.
 - **Topics.** Only the topics file is used. A section that matches none of its keywords has no topics.
@@ -183,7 +184,26 @@ diarykg query "Navy affairs" --json
 
 # Markdown snippet pack ready to paste into an LLM
 diarykg pack "Pepys wife Elizabeth" --output context.md
+
+# Search only September 1666
+diarykg query "the fire" --from 1666-09 --to 1666-09
 ```
+
+### Dates
+
+`diarykg entries` lists what the diary holds for a period. Nothing is ranked or left out, and no model is loaded:
+
+```bash
+diarykg entries --from 2026-10 --to 2026-10
+```
+
+A folder of Markdown files gives one item per file, with its title, opening lines and section headings. A text diary gives one item per day, with its opening lines.
+
+To search for a subject inside a period, give `query` or `pack` the same two options. The dates apply before the results are ranked, so `-k 12` returns the 12 best matches from that period.
+
+- Write dates as `2026`, `2026-10` or `2026-10-06`. Names such as "October" are refused.
+- Both ends are included, and each is as wide as it is written: `--to 2026-10` runs to October 31.
+- Leave out either option for an open-ended period.
 
 ### Snapshots
 
@@ -221,17 +241,18 @@ diarykg reindex
 
 DiaryKG's MCP server is built on the fleet's shared base, `kg_utils.mcp`, and
 serves the fleet's five canonical tools, under the same names as every other KG
-server.
+server, and `entries`.
 
 | Tool | Returns | Description |
 |---|---|---|
 | `stats()` | JSON | Combined corpus metadata (`info()`) and KG stats (`stats()`): chunk/entry counts, temporal span, topic/context distributions, node/edge counts. |
-| `query(q, k, hop, max_nodes, rels)` | JSON | Hybrid dense + keyword search over diary entries: `{"query", "hits"}`, each hit with `node_id`, `score`, `summary`, `source_file`, `timestamp`, `category`, `context`, `hop`, `via_seed`. `hop` defaults to 0 (the matching entries alone); `hop=1` brings each one's graph neighbourhood after them. |
-| `pack(q, k, hop, max_nodes, rels)` | Markdown | The matching entries' text as dated, sourced Markdown sections, ready for an LLM context window. |
+| `query(q, k, hop, max_nodes, rels, date_from, date_to)` | JSON | Hybrid dense + keyword search over diary entries: `{"query", "hits"}`, each hit with `node_id`, `score`, `summary`, `source_file`, `timestamp`, `category`, `context`, `hop`, `via_seed`. `hop` defaults to 0 (the matching entries alone); `hop=1` brings each one's graph neighbourhood after them. `date_from` and `date_to` limit the search to a period. |
+| `pack(q, k, hop, max_nodes, rels, date_from, date_to)` | Markdown | The matching entries' text as dated, sourced Markdown sections, ready for an LLM context window. |
 | `get_node(node_id)` | JSON | One node of the diary graph. |
 | `neighbors(node_id, rels, direction, limit)` | JSON | The edges touching one node and the nodes at their other ends: an entry's adjacent entries (`NEXT`), its topics, similar entries. |
+| `entries(date_from, date_to, limit)` | JSON | Every entry of a period in date order: `{"total", "entries"}`, each with `timestamp`, `source_file`, `title`, `opening`, `sections`, `chunks` and `metadata`. At most `limit` are returned (default 100); `total` counts them all. |
 
-`stats`, `get_node` and `neighbors` read the graph only and never load the
+`stats`, `get_node`, `neighbors` and `entries` read the graph only and never load the
 embedding model. `diarykg mcp --manifest` prints the tool list as JSON without
 opening the graph.
 
@@ -289,6 +310,10 @@ hits = kg.query("what did Pepys think of the theatre?", k=12, min_score=0.6)
 
 # Source-grounded snippet pack (list of dicts with content, metadata)
 snippets = kg.pack("Navy corruption", k=8)
+
+# Search inside a period, or list everything in it
+hits = kg.query("the fire", date_from="1666-09", date_to="1666-09")
+september = kg.entries("1666-09", "1666-09")
 
 # Corpus metadata + KG stats
 info = kg.info()        # chunk_count, entry_count, temporal_span, topic/context distributions
@@ -384,7 +409,7 @@ diary_kg/
 
 ## Dependencies
 
-- `doc-kg ≥ 0.29.0` — hybrid semantic + structural document knowledge graph
+- `doc-kg ≥ 0.30.0` — hybrid semantic + structural document knowledge graph
 - `kgmodule-utils[mcp] ≥ 0.35.0` — shared embedding, model cache, and snapshot utilities
 - `spacy ≥ 3.8` with `en_core_web_sm` model
 - `sentence-transformers ≥ 5.4.1`, below 6

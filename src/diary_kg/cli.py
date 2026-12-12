@@ -5,6 +5,7 @@ Commands::
     diarykg build    [ROOT] --source <file>   # ingest + index
     diarykg query    QUERY  [ROOT]            # semantic search
     diarykg pack     QUERY  [ROOT]            # LLM-ready snippets
+    diarykg entries  [ROOT]                   # list a period, day by day
     diarykg analyze  [ROOT]                   # Markdown analysis report
     diarykg status   [ROOT]                   # quick health check
     diarykg snapshot list   [ROOT]
@@ -34,6 +35,14 @@ _ROOT_ARG = click.argument(
     metavar="ROOT",
     default=".",
     type=click.Path(file_okay=False, resolve_path=True),
+)
+
+
+_FROM_OPTION = click.option(
+    "--from", "date_from", default=None, help="First date: 2026, 2026-10 or 2026-10-06."
+)
+_TO_OPTION = click.option(
+    "--to", "date_to", default=None, help="Last date, inclusive: 2026-10 is all of October."
 )
 
 
@@ -217,8 +226,10 @@ def reindex(root):
 @click.argument("query_str", metavar="QUERY")
 @_ROOT_ARG
 @click.option("-k", default=8, show_default=True, help="Number of results.")
+@_FROM_OPTION
+@_TO_OPTION
 @click.option("--json", "as_json", is_flag=True, help="Output raw JSON.")
-def query(query_str, root, k, as_json):
+def query(query_str, root, k, date_from, date_to, as_json):
     """Semantic search over the diary corpus.
 
     \b
@@ -230,11 +241,12 @@ def query(query_str, root, k, as_json):
     \b
         diarykg query "Pepys at the theatre"
         diarykg query "Navy affairs" . -k 12
+        diarykg query "the fire" --from 1666-09 --to 1666-10
     """
     kg = _kg(root)
     try:
-        hits = kg.query(query_str, k=k)
-    except RuntimeError as exc:
+        hits = kg.query(query_str, k=k, date_from=date_from, date_to=date_to)
+    except (RuntimeError, ValueError) as exc:
         console.print(f"[red]Error:[/red] {exc}")
         sys.exit(1)
 
@@ -280,6 +292,8 @@ def query(query_str, root, k, as_json):
 @click.argument("query_str", metavar="QUERY")
 @_ROOT_ARG
 @click.option("-k", default=8, show_default=True, help="Number of snippets.")
+@_FROM_OPTION
+@_TO_OPTION
 @click.option(
     "--output",
     "-o",
@@ -288,7 +302,7 @@ def query(query_str, root, k, as_json):
     help="Write output to file instead of stdout.",
 )
 @click.option("--json", "as_json", is_flag=True, help="Output raw JSON.")
-def pack(query_str, root, k, output, as_json):
+def pack(query_str, root, k, date_from, date_to, output, as_json):
     """Extract LLM-ready diary snippets matching a query.
 
     \b
@@ -300,11 +314,12 @@ def pack(query_str, root, k, output, as_json):
     \b
         diarykg pack "Pepys wife Elizabeth"
         diarykg pack "Navy corruption" . -k 12 --output context.md
+        diarykg pack "the fire" --from 1666-09-02 --to 1666-09-06
     """
     kg = _kg(root)
     try:
-        snippets = kg.pack(query_str, k=k)
-    except RuntimeError as exc:
+        snippets = kg.pack(query_str, k=k, date_from=date_from, date_to=date_to)
+    except (RuntimeError, ValueError) as exc:
         console.print(f"[red]Error:[/red] {exc}")
         sys.exit(1)
 
@@ -327,6 +342,54 @@ def pack(query_str, root, k, output, as_json):
         console.print(f"[green]✓[/green] Pack written to {output}  ({len(snippets)} snippets)")
     else:
         click.echo(text)
+
+
+# ---------------------------------------------------------------------------
+# entries
+# ---------------------------------------------------------------------------
+
+
+@cli.command("entries")
+@_ROOT_ARG
+@_FROM_OPTION
+@_TO_OPTION
+@click.option("--json", "as_json", is_flag=True, help="Output raw JSON.")
+def entries(root, date_from, date_to, as_json):
+    """List every entry of a period in date order, with its headings.
+
+    Nothing is ranked or left out. To search inside a period, give the same
+    dates to query or pack.
+
+    \b
+    ROOT   Project root directory (default: current directory).
+
+    Examples:
+
+    \b
+        diarykg entries --from 2026-10 --to 2026-10
+        diarykg entries /projects/pepys --from 1666-09-01 --to 1666-09-07
+    """
+    kg = _kg(root)
+    try:
+        found = kg.entries(date_from, date_to)
+    except (RuntimeError, ValueError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        sys.exit(1)
+
+    if as_json:
+        click.echo(json.dumps(found, indent=2, default=str))
+        return
+
+    for e in found:
+        day = e["timestamp"][:10]
+        end = e["metadata"].get("occurred_end")
+        title = e["title"].removeprefix(day).lstrip(" -:") or e["source_file"]
+        click.echo(f"{day}{f' to {end}' if end else ''}  {title}")
+        click.echo(f"  {e['opening']}")
+        for section in e["sections"]:
+            click.echo(f"  - {section}")
+        click.echo()
+    click.echo(f"{len(found)} {'entry' if len(found) == 1 else 'entries'}")
 
 
 # ---------------------------------------------------------------------------
