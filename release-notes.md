@@ -1,38 +1,48 @@
-# Release Notes -- v0.104.0
+# Release Notes -- v0.105.0
 
 > Released: 2026-12-12
 
-DiaryKG 0.104.0 builds from a folder of dated Markdown files, so a journal
-kept one file per day can be searched by question and by date without first
-converting it to the one-line-per-entry text format.
+DiaryKG 0.105.0 makes dates part of a question. It can list everything a diary
+holds for a period, and search inside one.
 
 ## What changed
 
-**Markdown journals.** `diarykg build --source` takes a folder. A file is
-dated by a `YYYY-MM-DD` at the start of its name, or by `date:` in its
-frontmatter; undated files are skipped and named. Each level 1 or 2 section
-is one entry. Every chunk opens with its section heading, and every search
-result cites the file it came from. Text diaries build exactly as before.
+**List a period.** `diarykg entries --from 2026-10 --to 2026-10` lists every
+entry in October in date order, with its title, opening lines and section
+headings. Nothing is ranked or left out, and no model is loaded. The same
+listing is `DiaryKG.entries()` in Python and an `entries` tool on the MCP
+server.
 
-**The topics file is remembered.** The path given to `--topics-file` is
-stored in `.diarykg/config.json`, and later builds use it without being told
-again.
+**Search a period.** `query` and `pack` take `--from` and `--to`, or
+`date_from` and `date_to` in Python and MCP. The dates apply before the
+results are ranked, so `-k 12` returns the 12 best matches from that period.
+Write dates as `2026`, `2026-10` or `2026-10-06`. Both ends are included.
 
-**Topic keywords with punctuation match.** A keyword such as
-`self-reflection` or `doc_kg` in a topics file could never match. It does
-now.
+**Better results without dates.** The vector search used to spend most of its
+candidates on topic, keyword and entity nodes, which were then dropped. It now
+compares the question with the diary's passages only. Results and scores may
+change for any search without dates.
 
-**Dependencies.** The floors are unchanged: kgmodule-utils 0.35.0 and doc-kg
-0.29.0. The full test suite passes on those exact versions. The lock moves
-kgmodule-utils to 0.36.0.
+**Week files cover the week.** A Markdown file named `YYYY-MM-DD_week.md`
+covers the seven days from its date. It counted as its first day only.
+
+**Large result counts work.** `query` and `pack` failed when `k` was above
+273.
+
+**Dependencies.** The doc-kg floor moves from 0.29.0 to 0.30.0, the first
+version that keeps a passage's heading apart from its text. The
+kgmodule-utils floor stays at 0.35.0. The full test suite passes on those
+exact versions and on the lock, which has doc-kg 0.31.0 and kgmodule-utils
+0.36.0.
 
 ## Upgrading
 
-Existing diaries are read as they are. Rebuild one only if its topics file
-has keywords with punctuation in them.
+Existing indexes work as they are. Rebuild one if it was built with doc-kg
+older than 0.30.0, so that `entries` can show its headings, or if it has week
+files and you read their dates with `get_node`.
 
-Do not point an older version at a folder of Markdown files: 0.103.0 deletes
-the existing index and then fails.
+If a script relies on a fixed score threshold, check it again: scores of
+searches without dates have changed.
 
 ---
 
