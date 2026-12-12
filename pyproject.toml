@@ -52,7 +52,7 @@ packages = [
 # ---------------------------------------------------------------------------
 [project]
 name = "diary-kg"
-version = "0.103.0"
+version = "0.104.0"
 description = "A knowledge graph builder and semantic search engine for diaries and journals"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -96,6 +96,7 @@ dependencies = [
     # as "kg-utils" and loses topic_counts_delta from every diff.
     # 0.29.0: the MCP server is kg_utils.mcp's ([mcp] brings mcp itself),
     # stats() is the fleet stats shape, and LanceDB is gone.
+    # 0.35.0: query() and pack() return kg_utils.contract's NodeList.
     "kgmodule-utils[mcp]>=0.35.0",
     "numpy>=1.24.0",
     "pandas>=2.0.0",
