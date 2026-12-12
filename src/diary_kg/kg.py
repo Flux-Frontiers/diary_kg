@@ -890,12 +890,12 @@ class DiaryKG:
             for the whole diary. Both channels are cut to it before they rank.
         :return: ``(chunk_node_id, score)`` pairs ordered best-first.
         """
-        where = None
+        # Topic, keyword and entity nodes are short and would outrank most chunks.
+        where = "kind = 'chunk'"
         if window is not None:
             quoted = ("'" + i.replace("'", "''") + "'" for i in window)
             where = f"id IN ({', '.join(quoted)})"
-        found = dockg.index.search(q, k=min(k * 15, _MAX_KNN), where=where)
-        dense = [h for h in found if h.kind == "chunk"]
+        dense = dockg.index.search(q, k=min(k * 15, _MAX_KNN), where=where)
         # k*3 oversampling (not k*15) prevents OR-fallback floods from evicting dense hits.
         if window is None:
             lex_ids = dockg.store.search_lexical(q, limit=k * 3)

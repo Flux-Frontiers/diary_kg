@@ -153,6 +153,17 @@ def test_large_k_does_not_exceed_the_vector_store_limit(journal):
         assert len(kg.query("whale", k=1000)) == kg.info()["chunk_count"]
 
 
+def test_every_vector_candidate_is_a_chunk(journal, monkeypatch):
+    """Topic and keyword nodes must not use up the candidates of an undated search."""
+    with DiaryKG(journal) as kg:
+        dockg = kg._load_dockg()
+        dockg.store.search_lexical = lambda *_a, **_k: []  # leaves only the vector channel
+        chunks = kg.info()["chunk_count"]
+        assert kg.stats()["nodes"]["total"] > 2 * chunks
+        monkeypatch.setattr("diary_kg.kg._MAX_KNN", chunks)
+        assert len(kg.query("whale", k=1000)) == chunks
+
+
 def test_a_period_may_be_thousands_of_scattered_chunks(journal):
     """SQLite allows a long list of IDs but not a long chain of conditions."""
     with DiaryKG(journal) as kg:

@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   date. It counted as its first day only, so a week that began in June was
   missing from July. Searches and `entries` use the new end date at once;
   `get_node` shows it after a rebuild.
+- **Searches compare the question with passages only.** Topic, keyword and
+  entity nodes used up most of the vector search's candidates and were then
+  dropped. Results and scores change for searches without dates. In a test of
+  114 journal captions, the right day came first for 80, up from 75.
 - `query` and `pack` no longer fail when `k` is above 273. They asked the
   vector store for more neighbors than the 4,096 it allows.
 
