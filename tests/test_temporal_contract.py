@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
+import pytest
 from kg_utils.temporal import read_span
 
 from diary_kg.kg import _temporal_for
@@ -85,22 +86,22 @@ class TestEnrichmentWritesContract:
         con.commit()
         con.close()
 
-    def _corpus(self, d, timestamp="1666-09-02"):
+    def _corpus(self, d, timestamp="1666-09-02", source="pepys.txt"):
         d.mkdir(parents=True, exist_ok=True)
         (d / "e1.md").write_text(
             f"---\ntimestamp: {timestamp}\ncategory: naval\ncontext: office\n"
-            f"source_file: pepys.txt\n---\n\nUp betimes.\n",
+            f"source_file: {source}\n---\n\nUp betimes.\n",
             encoding="utf-8",
         )
 
-    def _run_enrichment(self, tmp_path, timestamp="1666-09-02"):
+    def _run_enrichment(self, tmp_path, timestamp="1666-09-02", source="pepys.txt"):
         from diary_kg.kg import DiaryKG
 
         db = tmp_path / ".diarykg" / "graph.sqlite"
         db.parent.mkdir(parents=True, exist_ok=True)
         self._db_with_chunk(db)
         corpus = tmp_path / ".diarykg" / "corpus"
-        self._corpus(corpus, timestamp)
+        self._corpus(corpus, timestamp, source)
 
         kg = DiaryKG.__new__(DiaryKG)
         kg._db_path = db
@@ -164,16 +165,24 @@ class TestNoDivergence:
     fails here instead of silently disagreeing with the column.
     """
 
-    def test_metadata_is_a_derived_view_of_timestamp(self, tmp_path):
-        """For every chunk: metadata == _temporal_for(timestamp). Exactly."""
-        db = TestEnrichmentWritesContract()._run_enrichment(tmp_path, timestamp="1660-01-01T00:00")
+    @pytest.mark.parametrize(
+        ("source", "end"), [("pepys.txt", None), ("journal/1660-01-01_week.md", "1660-01-07")]
+    )
+    def test_metadata_is_a_derived_view_of_timestamp(self, tmp_path, source, end):
+        """For every chunk: metadata == _temporal_for(timestamp, source). Exactly."""
+        db = TestEnrichmentWritesContract()._run_enrichment(
+            tmp_path, timestamp="1660-01-01T00:00", source=source
+        )
         con = sqlite3.connect(str(db))
-        rows = con.execute("SELECT timestamp, metadata FROM nodes WHERE kind='chunk'").fetchall()
+        rows = con.execute(
+            "SELECT timestamp, diary_source_file, metadata FROM nodes WHERE kind='chunk'"
+        ).fetchall()
         con.close()
         assert rows
-        for timestamp, raw_meta in rows:
+        for timestamp, stored_source, raw_meta in rows:
             stored = json.loads(raw_meta) if raw_meta else {}
-            assert stored == _temporal_for(timestamp)
+            assert stored == _temporal_for(timestamp, stored_source)
+            assert stored.get("occurred_end") == end
 
     def test_column_keeps_its_authored_form(self, tmp_path):
         """Normalising into the column would rewrite existing corpora."""

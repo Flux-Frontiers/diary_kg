@@ -28,7 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Markdown file named `YYYY-MM-DD_week.md` covers the seven days from its
   date. It counted as its first day only, so a week that began in June was
-  missing from July.
+  missing from July. Searches and `entries` use the new end date at once;
+  `get_node` shows it after a rebuild.
 - `query` and `pack` no longer fail when `k` is above 273. They asked the
   vector store for more neighbors than the 4,096 it allows.
 
