@@ -1,35 +1,38 @@
-# Release Notes -- v0.103.0
+# Release Notes -- v0.104.0
 
-> Released: 2026-12-10
+> Released: 2026-12-12
 
-DiaryKG 0.103.0 keeps the kg_utils contract, so kg-rag can serve a diary
-through its generic adapter, and `DiaryKG` can share an embedding model the
-caller already holds. The old result keys stay.
+DiaryKG 0.104.0 builds from a folder of dated Markdown files, so a journal
+kept one file per day can be searched by question and by date without first
+converting it to the one-line-per-entry text format.
 
 ## What changed
 
-**`query()` and `pack()` return a `NodeList`.** Both still return a list of
-dicts; the list is now a `kg_utils.contract.NodeList`, whose `.nodes` is the
-list itself. Each result gains `id`, `kind`, `name`, `module_path` and
-`relevance` beside the old keys. `query()` results also gain `docstring`,
-and `pack()` results a `snippet` with no line span. `relevance.semantic` is
-`score`, the fused dense and lexical score. Both methods take `min_score`,
-which drops results scoring below it.
+**Markdown journals.** `diarykg build --source` takes a folder. A file is
+dated by a `YYYY-MM-DD` at the start of its name, or by `date:` in its
+frontmatter; undated files are skipped and named. Each level 1 or 2 section
+is one entry. Every chunk opens with its section heading, and every search
+result cites the file it came from. Text diaries build exactly as before.
 
-**`DiaryKG` takes `embedder=`.** Given a `kg_utils.embedder.Embedder`, it
-embeds queries with it and loads no model of its own. Without one, nothing
-changes.
+**The topics file is remembered.** The path given to `--topics-file` is
+stored in `.diarykg/config.json`, and later builds use it without being told
+again.
 
-**Docs.** The README's Python API section describes the new keys and
-parameters, and its dependency list gives the current floors.
+**Topic keywords with punctuation match.** A keyword such as
+`self-reflection` or `doc_kg` in a topics file could never match. It does
+now.
 
-**Dependencies.** DiaryKG requires kgmodule-utils 0.35.0 and caps
-sentence-transformers below 6, as kgmodule-utils does. The lock moves
-doc-kg from 0.30.0 to 0.31.0; its floor stays at 0.29.0.
+**Dependencies.** The floors are unchanged: kgmodule-utils 0.35.0 and doc-kg
+0.29.0. The full test suite passes on those exact versions. The lock moves
+kgmodule-utils to 0.36.0.
 
 ## Upgrading
 
-No rebuild is needed; diaries built by 0.102.0 are read as they are.
+Existing diaries are read as they are. Rebuild one only if its topics file
+has keywords with punctuation in them.
+
+Do not point an older version at a folder of Markdown files: 0.103.0 deletes
+the existing index and then fails.
 
 ---
 

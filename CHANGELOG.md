@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-12
+
 ### Added
 
 - **`diarykg build --source` takes a folder of dated Markdown files.** A file
@@ -18,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Text diaries build exactly as before.
 - **The topics file is remembered.** `--topics-file` is stored in
   `.diarykg/config.json` and used by later builds that do not name one.
+
+### Changed
+
+- The lock moves kgmodule-utils from 0.35.0 to 0.36.0. Floors are unchanged:
+  the code needs nothing newer, and the full suite passes on exactly
+  kgmodule-utils 0.35.0 and doc-kg 0.29.0.
 
 ### Fixed
 
