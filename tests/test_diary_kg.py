@@ -359,9 +359,8 @@ class TestFusedChunkSeeds:
         """
         kg = DiaryKG(tmp_kg_root)
         target = "c7"
-        # Dense buries the target at rank 7; also include a non-chunk to filter.
+        # Dense buries the target at rank 7.
         dense = [_seed_hit(f"c{i}", 0.30 + 0.01 * i) for i in range(8)]
-        dense.append(_seed_hit("ent:x", 0.05, kind="entity"))
         mock_dockg = MagicMock()
         mock_dockg.index.search.return_value = dense
         mock_dockg.store.search_lexical.return_value = [target]  # phrase hit -> rank 0
@@ -374,7 +373,7 @@ class TestFusedChunkSeeds:
         # Anchored just below best dense score (0.70 − 0.01 = 0.69).
         target_score = next(score for nid, score in fused if nid == target)
         assert target_score == pytest.approx(0.69, abs=1e-6)
-        assert "ent:x" not in ids  # non-chunk dense hits are excluded
+        assert mock_dockg.index.search.call_args.kwargs["where"] == "kind = 'chunk'"
 
     def test_falls_back_to_dense_without_fts(self, tmp_kg_root):
         """No lexical index -> pure dense ranking, scores from cosine distance."""

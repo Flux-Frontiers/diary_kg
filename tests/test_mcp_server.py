@@ -194,8 +194,9 @@ def test_explicit_paths_are_honoured(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_exactly_the_canonical_tools(tmp_path):
-    assert [t["name"] for t in manifest(build_server(tmp_path))["tools"]] == list(CANONICAL_TOOLS)
+def test_the_canonical_tools_and_entries(tmp_path):
+    names = [t["name"] for t in manifest(build_server(tmp_path))["tools"]]
+    assert names == [*CANONICAL_TOOLS, "entries"]
 
 
 def test_graph_tools_answer_without_a_model(diary, monkeypatch):
@@ -395,7 +396,7 @@ def test_stdio_subprocess_serves(diary):
 
     init, tools, stats = anyio.run(run)
     assert (init.serverInfo.name, init.serverInfo.version) == ("diarykg", diary_kg.__version__)
-    assert [t.name for t in tools.tools] == list(CANONICAL_TOOLS)
+    assert [t.name for t in tools.tools] == [*CANONICAL_TOOLS, "entries"]
     assert stats.structuredContent["chunk_count"] == len(_ENTRIES)
     err = (diary / "stderr.log").read_text(encoding="utf-8")
     assert "diarykg MCP server starting (stdio)" in err and "diarykg: serving" in err

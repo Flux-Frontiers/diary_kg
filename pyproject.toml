@@ -82,7 +82,9 @@ dependencies = [
     # which 0.24.1 still satisfies.)
     # 0.29.0: DocKG.neighbors() and the fleet stats shape, which the MCP server
     # and DiaryKG.stats() read.
-    "doc-kg>=0.29.0",
+    # 0.30.0: a chunk keeps its line breaks, so entries() can tell its heading
+    # from its text.
+    "doc-kg>=0.30.0",
     # 0.18.0: DiaryKG writes the shared kg_utils.temporal contract alongside its
     # own `timestamp` column, so a federated query can scope this KG by time
     # without knowing DiaryKG's private column names.

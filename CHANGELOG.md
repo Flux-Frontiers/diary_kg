@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`diarykg entries` lists a period.** `--from` and `--to` take a year, month
+  or day, and every entry between them is listed in date order with its title,
+  opening and section headings. Nothing is ranked, and no model is loaded. Also
+  `DiaryKG.entries()` and an `entries` MCP tool.
+- **`query` and `pack` search inside a period.** `--from` and `--to` on the
+  command line, `date_from` and `date_to` in Python and MCP. The dates apply
+  before ranking, so `-k` counts results from the period alone. Existing
+  indexes work without a rebuild.
+
+### Changed
+
+- doc-kg 0.30.0 is now the minimum. Earlier versions join a chunk's heading to
+  its text, so `entries` could not tell the title from the opening. An index
+  built with one needs a rebuild for `entries` to show headings.
+
+### Fixed
+
+- A Markdown file named `YYYY-MM-DD_week.md` covers the seven days from its
+  date. It counted as its first day only, so a week that began in June was
+  missing from July. Searches and `entries` use the new end date at once;
+  `get_node` shows it after a rebuild.
+- **Searches compare the question with passages only.** Topic, keyword and
+  entity nodes used up most of the vector search's candidates and were then
+  dropped. Results and scores change for searches without dates. In a test of
+  114 journal captions, the right day came first for 80, up from 75.
+- `query` and `pack` no longer fail when `k` is above 273. They asked the
+  vector store for more neighbors than the 4,096 it allows.
+
 ## [0.104.0] - 2026-12-12
 
 ### Added

@@ -19,8 +19,10 @@ import json
 import re
 import subprocess
 import sys
+import textwrap
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,10 +36,13 @@ from kg_utils.embed import DEFAULT_MODEL as DEFAULT_MODEL
 from kg_utils.embed import KNOWN_MODELS
 from kg_utils.embedder import wrap_embedder
 from kg_utils.stats import kg_stats, stats_from_store
-from kg_utils.temporal import temporal_metadata
+from kg_utils.temporal import OCCURRED_START, parse_temporal, read_span, temporal_metadata
 from kg_utils.validation import MAX_HOP, MAX_MAX_NODES, bounded_int
 
 _FM_RE = re.compile(r"^---\n(.*?)\n---", re.DOTALL)
+# What precedes a chunk's own text: frontmatter (text diaries only) and topics.
+_PREAMBLE_RE = re.compile(r"\A(?:---\n.*?\n---\s*)?(?:\[Topics: [^\]\n]*\]\s*)?", re.DOTALL)
+_WEEK_FILE = re.compile(r"(?:^|/)\d{4}-\d{2}-\d{2}_week\.md$")
 
 
 def _parse_frontmatter(text: str) -> dict[str, str]:
@@ -82,7 +87,7 @@ def _contract_keys(
     }
 
 
-def _temporal_for(timestamp: str | None) -> dict[str, str]:
+def _temporal_for(timestamp: str | None, source_file: str | None = None) -> dict[str, str]:
     """Map a diary ``timestamp`` onto the shared temporal contract.
 
     **This is the only way DiaryKG produces contract keys.** The ``timestamp``
@@ -104,18 +109,35 @@ def _temporal_for(timestamp: str | None) -> dict[str, str]:
     an absent end as "as wide as the precision implies", so an entry dated to a
     day covers that whole day and one dated only by year covers the year.
 
+    The exception is a Markdown file named ``YYYY-MM-DD_week.md``: it covers
+    the seven days from its date, so ``occurred_end`` is the last of them.
+
     An unparseable timestamp yields ``{}`` rather than raising: one malformed
     frontmatter date must not fail a corpus build.
 
     :param timestamp: Frontmatter timestamp text, possibly empty or absent.
+    :param source_file: The entry's source file, whose name may mark a week.
     :return: The temporal contract keys, or ``{}`` if there is no usable date.
     """
     if not timestamp:
         return {}
     try:
-        return temporal_metadata(occurred_start=timestamp)
+        end = None
+        if source_file and _WEEK_FILE.search(source_file):
+            end = datetime.fromisoformat(timestamp).date() + timedelta(days=6)
+        return temporal_metadata(occurred_start=timestamp, occurred_end=end)
     except (ValueError, TypeError):
         return {}
+
+
+def _split_chunk(text: str) -> tuple[str, str]:
+    """Split a Markdown chunk into its section heading and its body.
+
+    :param text: Chunk text as indexed: an optional ``[Topics: ...]`` line,
+        the heading with any subheadings after ``>``, then the body.
+    """
+    heading, _, body = _PREAMBLE_RE.sub("", text).partition("\n\n")
+    return heading.partition(" > ")[0], body
 
 
 # Reciprocal-rank-fusion constant for blending dense (vector) + lexical (BM25)
@@ -127,6 +149,10 @@ _RRF_K = 60
 # score, with a small per-rank decay to keep lexical-only hits ordered.
 _LEXICAL_SEED_BASE_SCORE = 0.88
 _LEXICAL_SEED_STEP = 0.01
+#: The most neighbors sqlite-vec returns from one search.
+_MAX_KNN = 4096
+#: Length an entry's opening is cut to in a listing.
+_OPENING_CHARS = 300
 
 
 class DiaryKG:
@@ -721,7 +747,7 @@ class DiaryKG:
                 # disagree about it. `test_metadata_is_a_derived_view_of_timestamp`
                 # pins that.
                 raw_timestamp = fm.get("timestamp")
-                temporal = _temporal_for(raw_timestamp)
+                temporal = _temporal_for(raw_timestamp, fm.get("source_file"))
                 con.execute(
                     """
                     UPDATE nodes
@@ -747,7 +773,108 @@ class DiaryKG:
     # Query / Pack
     # ------------------------------------------------------------------
 
-    def _fused_chunk_seeds(self, dockg: Any, q: str, k: int) -> list[tuple[str, float]]:
+    def _window(self, date_from: str | None, date_to: str | None) -> set[str] | None:
+        """Return the chunks dated inside a period.
+
+        :param date_from: First date, ISO at any precision; empty or ``None``
+            for no lower bound.
+        :param date_to: Last date, inclusive and as wide as it is written
+            (``2026-10`` is all of October); empty or ``None`` for no upper bound.
+        :return: Chunk IDs, or ``None`` if neither bound is given.
+        :raises ValueError: If a bound is not an ISO date, or *date_from* is
+            after *date_to*.
+        """
+        for bound in (date_from, date_to):
+            try:
+                parse_temporal(bound)
+            except ValueError as exc:
+                raise ValueError(
+                    f"not a date: {bound!r} (use 2026, 2026-10 or 2026-10-06)"
+                ) from exc
+        if not (date_from or date_to):
+            return None
+        if date_from and date_to:
+            last = read_span({OCCURRED_START: date_to})
+            if last and not last.overlaps(date_from):
+                raise ValueError(f"date_from {date_from!r} is after date_to {date_to!r}")
+        inside: dict[tuple[str, str], bool] = {}
+        ids = set()
+        for node_id, timestamp, source in self._chunk_rows("id, timestamp, diary_source_file"):
+            key = (timestamp, source)
+            if key not in inside:
+                span = read_span(_temporal_for(timestamp, source))
+                inside[key] = bool(span and span.overlaps(date_from, date_to))
+            if inside[key]:
+                ids.add(node_id)
+        return ids
+
+    def _chunk_rows(self, columns: str) -> list[tuple]:
+        """Read *columns* of every chunk, in ID order.
+
+        :param columns: Comma-separated column names of the ``nodes`` table.
+        :raises RuntimeError: If the diary has not been built.
+        """
+        import sqlite3  # pylint: disable=import-outside-toplevel
+
+        if not self._db_path.exists():
+            raise RuntimeError("DiaryKG is not built. Run `diarykg build` first.")
+        with sqlite3.connect(str(self._db_path)) as con:
+            return con.execute(
+                f"SELECT {columns} FROM nodes WHERE kind='chunk' ORDER BY id"
+            ).fetchall()
+
+    def entries(self, date_from: str | None = None, date_to: str | None = None) -> list[dict]:
+        """List what the diary holds for a period, in date order.
+
+        Nothing is ranked or left out, and no model is loaded: this answers
+        "what happened in October", where :meth:`query` answers "what happened
+        in October about X". A folder of Markdown files gives one item per
+        file; a text diary, one per day.
+
+        :param date_from: First date, ISO at any precision; ``None`` for the start.
+        :param date_to: Last date, inclusive and as wide as it is written
+            (``2026-10`` is all of October); ``None`` for the end.
+        :return: Dicts with ``timestamp``, ``source_file``, ``title`` (the
+            first heading), ``opening`` (the first lines, shortened),
+            ``sections`` (the headings after the first), ``chunks`` (how many)
+            and ``metadata`` (the shared temporal contract). A text diary has
+            no headings, so its ``title`` and ``sections`` are empty.
+        :raises ValueError: If a bound is not an ISO date, or the two are reversed.
+        :raises RuntimeError: If the diary has not been built.
+        """
+        window = self._window(date_from, date_to)
+        rows = [
+            (timestamp or "", source or "", text or "")
+            for node_id, timestamp, source, text in self._chunk_rows(
+                "id, timestamp, diary_source_file, text"
+            )
+            if window is None or node_id in window
+        ]
+        rows.sort(key=lambda r: r[:2])  # rows of one file stay in ID order
+        found = []
+        for (_day, source), group in groupby(rows, lambda r: (r[0][:10], r[1])):
+            chunks = list(group)
+            headings: list[str] = []
+            opening = _PREAMBLE_RE.sub("", chunks[0][2])
+            if source.endswith(".md"):
+                headings = list(dict.fromkeys(_split_chunk(c[2])[0] for c in chunks))
+                opening = _split_chunk(chunks[0][2])[1]
+            found.append(
+                {
+                    "timestamp": chunks[0][0],
+                    "source_file": source,
+                    "title": headings[0] if headings else "",
+                    "opening": textwrap.shorten(opening, _OPENING_CHARS, placeholder=" ..."),
+                    "sections": headings[1:],
+                    "chunks": len(chunks),
+                    "metadata": _temporal_for(chunks[0][0], source),
+                }
+            )
+        return found
+
+    def _fused_chunk_seeds(
+        self, dockg: Any, q: str, k: int, window: set[str] | None = None
+    ) -> list[tuple[str, float]]:
         """Rank chunk seeds by fusing dense (vector) + lexical (BM25) retrieval.
 
         Blends the dense vector search with the FTS5/BM25 lexical channel via
@@ -759,11 +886,22 @@ class DiaryKG:
         :param dockg: The backing :class:`~doc_kg.kg.DocKG` instance.
         :param q: Natural-language query string.
         :param k: Number of fused chunk seeds to keep.
+        :param window: Chunk IDs to rank among, from :meth:`_window`; ``None``
+            for the whole diary. Both channels are cut to it before they rank.
         :return: ``(chunk_node_id, score)`` pairs ordered best-first.
         """
-        dense = [h for h in dockg.index.search(q, k=k * 15) if h.kind == "chunk"]
+        # Topic, keyword and entity nodes are short and would outrank most chunks.
+        where = "kind = 'chunk'"
+        if window is not None:
+            quoted = ("'" + i.replace("'", "''") + "'" for i in window)
+            where = f"id IN ({', '.join(quoted)})"
+        dense = dockg.index.search(q, k=min(k * 15, _MAX_KNN), where=where)
         # k*3 oversampling (not k*15) prevents OR-fallback floods from evicting dense hits.
-        lex_ids = dockg.store.search_lexical(q, limit=k * 3)
+        if window is None:
+            lex_ids = dockg.store.search_lexical(q, limit=k * 3)
+        else:
+            matches = dockg.store.search_lexical(q, limit=sys.maxsize)
+            lex_ids = [i for i in matches if i in window][: k * 3]
 
         dense_dist = {h.id: h.distance for h in dense}
         lex_rank = {i: r for r, i in enumerate(lex_ids)}
@@ -801,6 +939,7 @@ class DiaryKG:
         rels: tuple[str, ...] | list[str] | None,
         max_nodes: int | None,
         min_score: float = 0.0,
+        window: set[str] | None = None,
     ) -> list[tuple[str, float, int, str]]:
         """Rank the fused chunk seeds, then the nodes *hop* graph hops from them.
 
@@ -815,13 +954,16 @@ class DiaryKG:
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
         :param max_nodes: Most results, seeds included; ``None`` for no cap.
         :param min_score: Drop results scoring below this, before the cap.
+        :param window: Chunk IDs results must come from; ``None`` for any node.
         :return: ``(node_id, score, hop, via_seed)`` tuples, best first.
         :raises ValueError: If *hop* or *max_nodes* is out of range.
         """
         bounded_int("hop", hop, 0, MAX_HOP)
         if max_nodes is not None:
             bounded_int("max_nodes", max_nodes, 1, MAX_MAX_NODES)
-        fused = self._fused_chunk_seeds(dockg, q, k)
+        if window is not None and not window:
+            return []
+        fused = self._fused_chunk_seeds(dockg, q, k, window)
         ranked = [(nid, score, 0, nid) for nid, score in fused]
         if hop and fused:
             seed_score = dict(fused)
@@ -831,7 +973,7 @@ class DiaryKG:
             reached = [
                 (nid, m)
                 for nid, m in dockg.store.expand(set(seed_score), **expand_kw).items()
-                if nid not in seed_score
+                if nid not in seed_score and (window is None or nid in window)
             ]
             reached.sort(key=lambda t: (t[1].best_hop, -seed_score[t[1].via_seed], t[0]))
             ranked += [
@@ -850,6 +992,8 @@ class DiaryKG:
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
     ) -> NodeList:
         """Semantic search over the diary corpus.
 
@@ -864,6 +1008,11 @@ class DiaryKG:
         :param hop: Graph hops to expand from the seeds (0-5, default 0: seeds only).
         :param max_nodes: Most results, seeds included; ``None`` for no cap.
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
+        :param date_from: Search only entries from this date on, ISO at any
+            precision. Dates apply before ranking, to the expanded nodes too,
+            so undated ones (topics, documents) are left out.
+        :param date_to: Last date, inclusive and as wide as it is written
+            (``2026-10`` is all of October).
         :return: A list (whose ``.nodes`` is itself) of result dicts with keys:
             ``score``, ``summary``, ``source_file``, ``timestamp``,
             ``category``, ``context``, ``metadata`` (the shared temporal
@@ -881,7 +1030,14 @@ class DiaryKG:
         sf = self.source_file
 
         ranked = self._ranked(
-            dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes, min_score=min_score
+            dockg,
+            q,
+            k=k,
+            hop=hop,
+            rels=rels,
+            max_nodes=max_nodes,
+            min_score=min_score,
+            window=self._window(date_from, date_to),
         )
         if not ranked:
             return NodeList()
@@ -912,7 +1068,7 @@ class DiaryKG:
                         "timestamp": timestamp or "",
                         "category": category or "",
                         "context": context or "",
-                        "metadata": _temporal_for(timestamp),
+                        "metadata": _temporal_for(timestamp, source),
                         "hop": hops,
                         "via_seed": via_seed,
                     }
@@ -929,6 +1085,8 @@ class DiaryKG:
         hop: int = 0,
         max_nodes: int | None = None,
         rels: tuple[str, ...] | list[str] | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
     ) -> NodeList:
         """Return source snippets for LLM ingestion.
 
@@ -941,6 +1099,11 @@ class DiaryKG:
         :param hop: Graph hops to expand from the seeds (0-5, default 0: seeds only).
         :param max_nodes: Most snippets, seeds included; ``None`` for no cap.
         :param rels: Relations to expand along; ``None`` for DocKG's defaults.
+        :param date_from: Search only entries from this date on, ISO at any
+            precision. Dates apply before ranking, to the expanded nodes too,
+            so undated ones (topics, documents) are left out.
+        :param date_to: Last date, inclusive and as wide as it is written
+            (``2026-10`` is all of October).
         :return: A list (whose ``.nodes`` is itself) of snippet dicts with
             keys: ``content``, ``source_file``, ``timestamp``, ``score``,
             ``node_id``, ``hop``, ``via_seed``, and ``metadata`` carrying the
@@ -956,7 +1119,14 @@ class DiaryKG:
         sf = self.source_file
 
         ranked = self._ranked(
-            dockg, q, k=k, hop=hop, rels=rels, max_nodes=max_nodes, min_score=min_score
+            dockg,
+            q,
+            k=k,
+            hop=hop,
+            rels=rels,
+            max_nodes=max_nodes,
+            min_score=min_score,
+            window=self._window(date_from, date_to),
         )
         if not ranked:
             return NodeList()
@@ -985,7 +1155,7 @@ class DiaryKG:
                         "content": text or "",
                         "source_file": source,
                         "timestamp": timestamp or "",
-                        "metadata": _temporal_for(timestamp),
+                        "metadata": _temporal_for(timestamp, source),
                         "hop": hops,
                         "via_seed": via_seed,
                     }
