@@ -18,7 +18,7 @@ from kg_utils.temporal import read_span
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from diary_kg.cli import cli
-from diary_kg.kg import DiaryKG, _id_filter, _temporal_for
+from diary_kg.kg import DiaryKG, _temporal_for
 from diary_kg.mcp_server import build_server
 from diary_transformer.topic_classifier import TopicClassifier
 from diary_transformer.transformer import DiaryTransformer
@@ -153,14 +153,13 @@ def test_large_k_does_not_exceed_the_vector_store_limit(journal):
         assert len(kg.query("whale", k=1000)) == kg.info()["chunk_count"]
 
 
-def test_id_filter_covers_exactly_the_chosen_ids():
-    ids = [f"chunk:e{i}" for i in range(9)] + ["chunk:o'clock"]
-    chosen = {ids[0], ids[3], ids[4], ids[5], ids[9]}
-    assert _id_filter(ids, chosen) == (
-        "id BETWEEN 'chunk:e0' AND 'chunk:e0'"
-        " OR id BETWEEN 'chunk:e3' AND 'chunk:e5'"
-        " OR id BETWEEN 'chunk:o''clock' AND 'chunk:o''clock'"
-    )
+def test_a_period_may_be_thousands_of_scattered_chunks(journal):
+    """SQLite allows a long list of IDs but not a long chain of conditions."""
+    with DiaryKG(journal) as kg:
+        dockg = kg._load_dockg()
+        wanted = "chunk:entry_0003_chunk_0.md:0000"
+        window = {wanted, "chunk:o'clock"} | {f"chunk:x{i}" for i in range(0, 40000, 2)}
+        assert [nid for nid, _ in kg._fused_chunk_seeds(dockg, "whale", 5, window)] == [wanted]
 
 
 # ---------------------------------------------------------------------------

@@ -130,21 +130,6 @@ def _temporal_for(timestamp: str | None, source_file: str | None = None) -> dict
         return {}
 
 
-def _id_filter(all_ids: list[str], chosen: set[str]) -> str:
-    """Return the SQL that keeps *chosen* out of *all_ids*, as ranges of IDs.
-
-    Chunk IDs follow the diary's order, so a period is usually one range. A
-    plain list of IDs would pass SQLite's statement length limit on a diary of
-    some tens of thousands of chunks.
-
-    :param all_ids: Every chunk ID, in sorted order.
-    :param chosen: The IDs to keep.
-    """
-    quoted = [(i in chosen, "'" + i.replace("'", "''") + "'") for i in all_ids]
-    runs = [[q for _, q in run] for keep, run in groupby(quoted, lambda p: p[0]) if keep]
-    return " OR ".join(f"id BETWEEN {run[0]} AND {run[-1]}" for run in runs)
-
-
 def _split_chunk(text: str) -> tuple[str, str]:
     """Split a Markdown chunk into its section heading and its body.
 
@@ -907,7 +892,8 @@ class DiaryKG:
         """
         where = None
         if window is not None:
-            where = _id_filter([row[0] for row in self._chunk_rows("id")], window)
+            quoted = ("'" + i.replace("'", "''") + "'" for i in window)
+            where = f"id IN ({', '.join(quoted)})"
         found = dockg.index.search(q, k=min(k * 15, _MAX_KNN), where=where)
         dense = [h for h in found if h.kind == "chunk"]
         # k*3 oversampling (not k*15) prevents OR-fallback floods from evicting dense hits.
