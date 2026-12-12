@@ -14,6 +14,7 @@ classification modules into two public workflows:
 from __future__ import annotations
 
 import multiprocessing as mp
+import re
 import sys
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError
@@ -34,6 +35,7 @@ from .classifier import (
     extract_context,
 )
 from .features import select_diverse_sample
+from .markdown import MARKDOWN, chunk_markdown, parse_markdown_journal
 from .models import DiaryEntry, EntryChunk
 from .parser import parse_diary_file
 from .state import (
@@ -233,6 +235,31 @@ class DiaryTransformer:
     # Core transform pipeline
     # ------------------------------------------------------------------
 
+    def _chunk_entry(self, entry: DiaryEntry, max_chunks_per_entry: int) -> list[str]:
+        """Split one entry into chunks, by the rules of the format it came from.
+
+        :param entry: The entry.
+        :param max_chunks_per_entry: Cap for text diaries. A Markdown entry
+            keeps every chunk: its blocks are distinct facts, and dropping the
+            shorter ones would lose them.
+        """
+        if entry.original_type == MARKDOWN:
+            return chunk_markdown(entry.category, entry.content, self.max_chunk_length)
+        return self._segment(entry.content, max_chunks_per_entry, entry.timestamp)
+
+    def _classify_markdown(self, chunk: str) -> tuple[str, dict[str, float]]:
+        """Classify a Markdown chunk by the topics file alone.
+
+        With no match the chunk has no topics. The unsupervised fallback used
+        for text diaries would give every unmatched chunk the same label.
+
+        :param chunk: Chunk text.
+        :return: ``(category, topic scores)``; ``("general", {})`` on no match.
+        """
+        scores = self.topic_classifier.classify(chunk) if self.topic_classifier else {}
+        scores = {topic: score for topic, score in scores.items() if score > 0}
+        return (max(scores, key=lambda t: scores[t]), scores) if scores else ("general", {})
+
     def transform_entries(
         self,
         entries: list[DiaryEntry],
@@ -261,22 +288,27 @@ class DiaryTransformer:
         with Progress(*_progress_columns, console=console) as progress:
             seg_task = progress.add_task("Segmenting entries", total=len(entries))
             for idx, entry in enumerate(entries):
-                for chunk in self._segment(entry.content, max_chunks_per_entry, entry.timestamp):
+                for chunk in self._chunk_entry(entry, max_chunks_per_entry):
                     all_chunks.append((idx, entry, chunk))
                     chunk_texts.append(chunk)
                 progress.advance(seg_task)
 
         console.print(f"Created [bold]{len(all_chunks)}[/bold] semantic chunks")
 
-        categories = discover_semantic_categories(chunk_texts, seed=seed)
+        # Only text diaries fall back on discovered categories.
+        has_text = any(entry.original_type != MARKDOWN for entry in entries)
+        categories = discover_semantic_categories(chunk_texts, seed=seed) if has_text else []
 
         memory_chunks: list[EntryChunk] = []
         with Progress(*_progress_columns, console=console) as progress:
             cls_task = progress.add_task("Classifying chunks", total=len(all_chunks))
             for entry_idx, entry, chunk in all_chunks:
-                category, topic_scores = classify_chunk_hybrid(
-                    chunk, categories, self.topic_classifier
-                )
+                if entry.original_type == MARKDOWN:
+                    category, topic_scores = self._classify_markdown(chunk)
+                else:
+                    category, topic_scores = classify_chunk_hybrid(
+                        chunk, categories, self.topic_classifier
+                    )
                 context = extract_context(chunk, self.nlp)
                 memory_chunks.append(
                     EntryChunk(
@@ -457,13 +489,16 @@ class DiaryTransformer:
             category: domestic
             context: Home
 
-        :param input_path: Pipe-delimited diary source file.
+        :param input_path: Pipe-delimited diary source file, or a folder of
+            dated Markdown files (see :mod:`diary_transformer.markdown`).
         :param corpus_dir: Destination directory for generated ``.md`` files.
         :param batch_size: Number of diverse entries to sample (0 = all).
         :param seed: RNG seed for reproducible diversity sampling.
-        :param max_chunks_per_entry: Max chunks emitted per entry.
+        :param max_chunks_per_entry: Max chunks emitted per entry of a text
+            diary. Markdown entries keep every chunk.
         :param source_file: Override provenance path written into frontmatter.
-            Defaults to the basename of *input_path*.
+            Defaults to the basename of *input_path*. For a Markdown folder it
+            names the folder, and each chunk cites its own file inside it.
         :param embed_cache: If set, path for the JSON embedding cache produced
             by ``diary_embedder``.  Skipped when ``None`` (default).
         :param embed_model: HuggingFace model id passed to
@@ -478,7 +513,12 @@ class DiaryTransformer:
 
         src_label = source_file or _Path(input_path).name
 
-        entries = self._load_or_build_cache(input_path)
+        if _Path(input_path).is_dir():
+            # Parsing Markdown is quick, so no chunk cache is written beside it.
+            self._current_input_path = None
+            entries = parse_markdown_journal(input_path, src_label)
+        else:
+            entries = self._load_or_build_cache(input_path)
         # Stamp source_file on every entry if not already set
         for e in entries:
             if not e.source_file:
@@ -532,6 +572,10 @@ class DiaryTransformer:
                 body = f"[Topics: {', '.join(topic_labels)}]\n\n{mem.content}\n"
             else:
                 body = mem.content + "\n"
+            if src and src.original_type == MARKDOWN:
+                # Headings are already folded into the chunk, so what is left is
+                # a "# comment" in fenced code. DocKG would split there.
+                body = re.sub(r"^(?=#{1,6}\s)", " ", body, flags=re.MULTILINE)
 
             fname = f"entry_{eidx:04d}_chunk_{cidx}.md"
             (out_dir / fname).write_text(frontmatter + "\n" + body, encoding="utf-8")

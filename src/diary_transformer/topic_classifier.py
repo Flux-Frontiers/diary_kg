@@ -209,7 +209,8 @@ class TopicClassifier:
         # Check individual keywords with whole word matching
         for category, keywords in self.categories.items():
             for keyword in keywords:
-                keyword_lower = keyword.lower()
+                # Strip what clean_text strips, or "self-harm" and "doc_kg" never match.
+                keyword_lower = re.sub(r"[^a-z0-9#+\s]", "", keyword.lower())
                 # Use whole word matching to avoid partial matches like "ai" in "hiking"
                 if keyword_lower in cleaned_words:
                     raw_scores[category] += self.keyword_weight

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`diarykg build --source` takes a folder of dated Markdown files.** A file
+  is dated by a `YYYY-MM-DD` at the start of its name, or by `date:` in its
+  frontmatter; undated files are skipped and named. Each level 1 or 2 section
+  is one entry. Chunks break between paragraphs, list items, table rows and
+  code lines, each opens with its section heading, and each cites its own
+  file. Every chunk is kept: `--max-chunks` applies to text diaries only.
+  Text diaries build exactly as before.
+- **The topics file is remembered.** `--topics-file` is stored in
+  `.diarykg/config.json` and used by later builds that do not name one.
+
+### Fixed
+
+- **Topic keywords containing punctuation now match.** The classifier strips
+  punctuation from the text but not from the keyword, so `self-reflection` or
+  `doc_kg` in a topics file could never match.
+
 ## [0.103.0] - 2026-12-10
 
 ### Added

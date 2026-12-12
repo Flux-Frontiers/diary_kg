@@ -20,9 +20,9 @@
 
 ## Overview
 
-DiaryKG ingests plain-text diary or journal files and produces a hybrid SQLite + sqlite-vec knowledge graph that supports natural-language querying, source-grounded snippet packs for LLM context, temporal analysis, and topic/context classification.
+DiaryKG ingests a plain-text diary, or a folder of dated Markdown files, and produces a hybrid SQLite + sqlite-vec knowledge graph that supports natural-language querying, source-grounded snippet packs for LLM context, temporal analysis, and topic/context classification.
 
-It was built around the **Samuel Pepys diary** (1660–1669, 7,282 entries) but is general-purpose — any structured plain-text diary or journal file is supported.
+It was built around the **Samuel Pepys diary** (1660–1669, 7,282 entries) but is general-purpose — any structured plain-text diary or dated Markdown journal is supported.
 
 The system is organized as two cooperating Python packages:
 
@@ -157,7 +157,20 @@ diarykg build --source diary.txt --chunking semantic --chunk-size 800 --max-chun
 diarykg build --source diary.txt --snapshot
 ```
 
-Chunking strategies: `sentence_group` (default), `semantic`, `hybrid`. Custom topic catalogs can be supplied with `--topics-file path/to/topics.yaml`.
+Chunking strategies: `sentence_group` (default), `semantic`, `hybrid`. Custom topic catalogs can be supplied with `--topics-file path/to/topics.yaml`; the path is remembered in `.diarykg/config.json` for later builds.
+
+#### Markdown journals
+
+`--source` also takes a folder of Markdown files:
+
+```bash
+diarykg build --source journal --topics-file journal/topics.yaml
+```
+
+- **Dates.** A file is dated by a `YYYY-MM-DD` at the start of its name (`2026-12-11.md`, `2026-04-14_week.md`), or by `date:` in its YAML frontmatter. Files with neither, such as a README, are skipped and listed.
+- **Entries.** Each level 1 or 2 section is one entry, and results cite the file it came from.
+- **Chunks.** Text breaks between paragraphs, list items, table rows and lines of code. Every chunk opens with its section heading, and every chunk is kept. `--chunking` and `--max-chunks` apply to plain-text diaries only.
+- **Topics.** Only the topics file is used. A section that matches none of its keywords has no topics.
 
 ### Query and pack
 
