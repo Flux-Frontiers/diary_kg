@@ -227,6 +227,63 @@ def test_index_holds_whole_chunks_without_frontmatter(tmp_path):
     con.close()
 
 
+@pytest.fixture
+def model_free(monkeypatch):
+    """Replace only the two model loads; the rest of the build is real."""
+
+    def init_models(self):
+        self.nlp, self.sentence_model = spacy.blank("en"), None
+        self.topic_classifier = TopicClassifier(self.topics_file)
+
+    monkeypatch.setattr(DiaryTransformer, "_init_models", init_models)
+    monkeypatch.setattr("diary_kg.kg.wrap_embedder", lambda *_a: _LengthEmbedder())
+    monkeypatch.setattr("doc_kg.kg.make_embedder", lambda *_a, **_k: _LengthEmbedder())
+
+
+def _hang(root):
+    """Return the stored row of the one chunk that explains the hang."""
+    con = sqlite3.connect(root / ".diarykg" / "graph.sqlite")
+    rows = con.execute(
+        "SELECT text, diary_source_file, category, metadata FROM nodes"
+        " WHERE kind='chunk' AND text LIKE '%froze the GPU%'"
+    ).fetchall()
+    con.close()
+    assert len(rows) == 1
+    return rows[0]
+
+
+def test_build_then_plain_rebuild_then_reindex(journal, model_free):
+    """The topics file is remembered, and reindex keeps chunks whole and clean."""
+    topics = journal / "topics.yaml"
+    topics.write_text("categories:\n  hardware: [gpu]\n", encoding="utf-8")
+    root = journal.parent
+    with DiaryKG(root, source_file="journal") as kg:
+        kg.build(topics_file=str(topics), wipe=True)
+    first = _hang(root)
+    text, source, category, metadata = first
+    assert text.startswith("[Topics: hardware]\n\napp: the forest on iPad\n\n- **Touch.**")
+    assert (source, category) == ("journal/2026-12-11.md", "hardware")
+    assert json.loads(metadata)["occurred_start"].startswith("2026-12-11")
+
+    with DiaryKG(root) as kg:
+        kg.build(wipe=True)
+    assert _hang(root) == first
+
+    with DiaryKG(root) as kg:
+        kg.rebuild_index()
+    assert _hang(root) == first
+
+
+def test_missing_topics_file_keeps_the_index(journal):
+    """Falling back to the bundled topics would relabel the whole journal."""
+    kg = DiaryKG(journal.parent, source_file="journal")
+    kg.db_path.parent.mkdir()
+    kg.db_path.write_text("the old index", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="Topics file not found"):
+        kg.build(topics_file="gone.yaml", wipe=True)
+    assert kg.db_path.read_text(encoding="utf-8") == "the old index"
+
+
 def test_topic_keywords_with_punctuation_match(tmp_path):
     """clean_text strips "_" and "-" from the text, so the keyword must lose them too."""
     topics = tmp_path / "topics.yaml"
