@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The copies of the `kgrag`, `kgrag-usage` and `new-kg-module` Claude Code
+  skills in `.claude/skills`, and their packaged `.skill` archives. The
+  skills now live in KGRAG at `plugin/skills/`.
 - The copy of the `dockg` Claude Code skill in `.claude/skills/dockg`. The
   skill now lives in doc_kg at `plugin/skills/dockg/SKILL.md`.
 
