@@ -1,48 +1,35 @@
-# Release Notes -- v0.105.0
+# Release Notes -- v0.105.1
 
-> Released: 2026-12-12
+> Released: 2026-12-18
 
-DiaryKG 0.105.0 makes dates part of a question. It can list everything a diary
-holds for a period, and search inside one.
+DiaryKG 0.105.1 ranks the neighbors of a search by the best match that
+reached them. With `hop` > 0, an entry next to two matching passages is now
+scored from the better of the two. Results at `hop=0` are unchanged.
 
 ## What changed
 
-**List a period.** `diarykg entries --from 2026-10 --to 2026-10` lists every
-entry in October in date order, with its title, opening lines and section
-headings. Nothing is ranked or left out, and no model is loaded. The same
-listing is `DiaryKG.entries()` in Python and an `entries` tool on the MCP
-server.
+**Neighbors are scored from the better match.** `query` and `pack` with
+`hop` > 0 gave DocKG's `expand` the matching passages as a set, so an entry
+reached from two of them at the same hop was credited to whichever had the
+lower ID and scored from it. DiaryKG now passes the matches best first, and
+doc-kg 0.31.1 credits a shared neighbor to the first match it is given. On
+the fleet journal, ten questions at `hop` 1 and 2: the matching passages
+are unchanged in all 20 result lists, 42 neighbor scores rise and none
+fall, and the top 10 changes in 12 of the 20 lists.
 
-**Search a period.** `query` and `pack` take `--from` and `--to`, or
-`date_from` and `date_to` in Python and MCP. The dates apply before the
-results are ranked, so `-k 12` returns the 12 best matches from that period.
-Write dates as `2026`, `2026-10` or `2026-10-06`. Both ends are included.
+**DiaryKG requires doc-kg 0.31.1.** That is the release with the new
+`expand`. The lock also tracks kgmodule-utils 0.37.0 and current releases
+of the other dependencies.
 
-**Better results without dates.** The vector search used to spend most of its
-candidates on topic, keyword and entity nodes, which were then dropped. It now
-compares the question with the diary's passages only. Results and scores may
-change for any search without dates.
-
-**Week files cover the week.** A Markdown file named `YYYY-MM-DD_week.md`
-covers the seven days from its date. It counted as its first day only.
-
-**Large result counts work.** `query` and `pack` failed when `k` was above
-273.
-
-**Dependencies.** The doc-kg floor moves from 0.29.0 to 0.30.0, the first
-version that keeps a passage's heading apart from its text. The
-kgmodule-utils floor stays at 0.35.0. The full test suite passes on those
-exact versions and on the lock, which has doc-kg 0.31.0 and kgmodule-utils
-0.36.0.
+**Skill copies removed.** The copies of the `kgrag`, `kgrag-usage`,
+`new-kg-module` and `dockg` Claude Code skills in `.claude/skills` are
+gone. Those skills live in their own repositories' `plugin/skills/`.
 
 ## Upgrading
 
-Existing indexes work as they are. Rebuild one if it was built with doc-kg
-older than 0.30.0, so that `entries` can show its headings, or if it has week
-files and you read their dates with `get_node`.
-
-If a script relies on a fixed score threshold, check it again: scores of
-searches without dates have changed.
+Upgrade with doc-kg 0.31.1; pip and Poetry pick it up from the new floor.
+No rebuild is needed: the index format is unchanged. Results with `hop` > 0
+can change in order and, under `max_nodes`, in membership.
 
 ---
 

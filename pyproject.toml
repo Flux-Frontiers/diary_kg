@@ -52,7 +52,7 @@ packages = [
 # ---------------------------------------------------------------------------
 [project]
 name = "diary-kg"
-version = "0.105.0"
+version = "0.105.1"
 description = "A knowledge graph builder and semantic search engine for diaries and journals"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -84,7 +84,9 @@ dependencies = [
     # and DiaryKG.stats() read.
     # 0.30.0: a chunk keeps its line breaks, so entries() can tell its heading
     # from its text.
-    "doc-kg>=0.30.0",
+    # 0.31.1: expand credits a node shared by two seeds to the first seed it
+    # is given, so the seeds diary_kg passes best first are honored.
+    "doc-kg>=0.31.1",
     # 0.18.0: DiaryKG writes the shared kg_utils.temporal contract alongside its
     # own `timestamp` column, so a federated query can scope this KG by time
     # without knowing DiaryKG's private column names.
@@ -190,7 +192,7 @@ python-version = "3.12"
 root = ["src"]
 
 [tool.ty.rules]
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [tool.pytest.ini_options]
 testpaths  = ["tests"]
