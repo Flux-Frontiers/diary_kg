@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.105.1] - 2026-12-18
+
 ### Fixed
 
 - `query` and `pack` with `hop` > 0 pass the seeds to DocKG's `expand` best
   first, as a list. With doc-kg after 0.31.0, a node reached from two seeds
   at the same hop is credited to the better one and scored from it, not from
   whichever seed had the lower ID. With doc-kg 0.31.0 results are unchanged.
+
+### Changed
+
+- DiaryKG requires doc-kg 0.31.1, the release with that `expand`. The lock
+  tracks kgmodule-utils 0.37.0 and current releases of the other
+  dependencies. ty 1.5.0 renamed `unresolved-import` to `import-not-found`,
+  so the ty settings use the new name.
 
 ### Removed
 
