@@ -970,9 +970,12 @@ class DiaryKG:
             expand_kw: dict[str, Any] = {"hop": hop}
             if rels:
                 expand_kw["rels"] = tuple(rels)
+            # Best seed first: DocKG credits a node reached from two seeds at
+            # the same hop to the first of them (fleet item 138).
+            seeds = [nid for nid, _ in fused]
             reached = [
                 (nid, m)
-                for nid, m in dockg.store.expand(set(seed_score), **expand_kw).items()
+                for nid, m in dockg.store.expand(seeds, **expand_kw).items()
                 if nid not in seed_score and (window is None or nid in window)
             ]
             reached.sort(key=lambda t: (t[1].best_hop, -seed_score[t[1].via_seed], t[0]))

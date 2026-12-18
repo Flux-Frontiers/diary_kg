@@ -271,3 +271,20 @@ def test_cli_search_takes_dates(journal, command):
 
     out = CliRunner().invoke(cli, [*args, "--from", "October"])
     assert out.exit_code == 1 and "October" in out.output
+
+
+def test_expansion_passes_the_seeds_best_first(journal, monkeypatch):
+    """DocKG credits a node reached from two seeds to the first one (fleet item 138)."""
+    from doc_kg.store import GraphStore  # noqa: PLC0415
+
+    real, seen = GraphStore.expand, []
+
+    def record(self, seed_ids, **kw):
+        seen.append(seed_ids)
+        return real(self, seed_ids, **kw)
+
+    monkeypatch.setattr(GraphStore, "expand", record)
+    with DiaryKG(journal) as kg:
+        fused = kg._fused_chunk_seeds(kg._load_dockg(), "whale office", 5, None)
+        kg.query("whale office", k=5, hop=1)
+    assert seen == [[nid for nid, _ in fused]]

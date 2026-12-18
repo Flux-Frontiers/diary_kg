@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `query` and `pack` with `hop` > 0 pass the seeds to DocKG's `expand` best
+  first, as a list. With doc-kg after 0.31.0, a node reached from two seeds
+  at the same hop is credited to the better one and scored from it, not from
+  whichever seed had the lower ID. With doc-kg 0.31.0 results are unchanged.
+
 ### Removed
 
 - The copies of the `kgrag`, `kgrag-usage` and `new-kg-module` Claude Code
