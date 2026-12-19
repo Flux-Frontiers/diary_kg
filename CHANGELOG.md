@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-19
+
 ### Added
 
 - `diarykg` Claude Code plugin in `plugin/`: `.claude-plugin/plugin.json`,
@@ -32,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README no longer points to the `/setup-diarykg-mcp` command for
   Claude Code setup; the plugin replaces it. Its dependency list names the
   current doc-kg and kgmodule-utils floors.
+- The lock tracks doc-kg 0.32.0 and current releases of the other
+  dependencies. The doc-kg floor stays at 0.31.1.
 
 ## [0.105.1] - 2026-12-18
 
