@@ -1,0 +1,20 @@
+{
+  "name": "diarykg",
+  "version": "0.105.1",
+  "description": "A knowledge graph builder and semantic search engine for diaries and journals",
+  "author": {
+    "name": "Eric G. Suchanek, PhD"
+  },
+  "homepage": "https://github.com/Flux-Frontiers/diary_kg",
+  "repository": "https://github.com/Flux-Frontiers/diary_kg",
+  "license": "Elastic-2.0",
+  "keywords": [
+    "knowledge-graph",
+    "diary",
+    "journal",
+    "sqlite-vec",
+    "sqlite",
+    "semantic-search",
+    "nlp"
+  ]
+}

@@ -101,7 +101,8 @@ dependencies = [
     # 0.29.0: the MCP server is kg_utils.mcp's ([mcp] brings mcp itself),
     # stats() is the fleet stats shape, and LanceDB is gone.
     # 0.35.0: query() and pack() return kg_utils.contract's NodeList.
-    "kgmodule-utils[mcp]>=0.35.0",
+    # 0.37.0: `diarykg mcp --write-plugin`, which generates plugin/.
+    "kgmodule-utils[mcp]>=0.37.0",
     "numpy>=1.24.0",
     "pandas>=2.0.0",
     "rich>=14.3.3,<15",
