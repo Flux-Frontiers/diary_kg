@@ -64,10 +64,11 @@ Corpus (.md files)        one file per chunk, full provenance metadata
 ## Quick Start
 
 ```bash
-# Install
-pip install diary-kg
+# Install the diarykg command, with the spaCy model that `diarykg build` loads
+uv tool install diary-kg --with "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
 
-# Build from a plain-text diary file (creates .diarykg/ in the current dir)
+# Build from a text diary of `TIMESTAMP | TYPE | CATEGORY | CONTENT` lines,
+# or from a folder of dated Markdown files (creates .diarykg/ in the current dir)
 diarykg build --source path/to/diary.txt
 
 # Query the corpus
@@ -80,21 +81,40 @@ diarykg pack "Pepys at the theatre" --output context.md
 diarykg mcp --repo .
 ```
 
+`diarykg` is a tool: install it once and run it from any diary project. The
+Claude Code plugin runs that copy. To import DiaryKG as a library instead,
+use `pip install diary-kg`; see [Installation](#installation).
+
 ---
 
 ## Installation
 
-### From PyPI (recommended)
+### Global tool (recommended)
 
 ```bash
-# Core runtime (CLI + MCP server + graph engine)
+uv tool install diary-kg --with "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+```
+
+`diarykg build` loads the spaCy model `en_core_web_sm`. The model is not a
+dependency of `diary-kg`, so `--with` adds its wheel to the tool's
+environment. If the tool is already installed without the model, run the
+command again. Queries, `diarykg entries` and the MCP server do not load the
+model.
+
+To add an extra, name it in the same command, for example
+`"diary-kg[viz3d]"` in place of `diary-kg`:
+
+| Extra | Installs |
+|---|---|
+| `viz` | Plotly, PyVis and Streamlit. No `diarykg` command uses them yet. |
+| `viz3d` | PyVista, PyQt5 and the other packages that `diary_kg.scene` needs to compose a diary into a 3-D scene. These are large. |
+
+### Library use
+
+```bash
+# Core runtime (CLI + MCP server + graph engine), then the spaCy model
 pip install diary-kg
-
-# With Streamlit / Plotly visualizer extras
-pip install "diary-kg[viz]"
-
-# With 3D visualization extras (PyVista, PyQt5, etc. — heavy dependencies)
-pip install "diary-kg[viz3d]"
+python -m spacy download en_core_web_sm
 
 # Cross-KG siblings are installed manually — never imported by diary_kg,
 # and declaring them here made every lock reconcile their transformers pins.
@@ -271,9 +291,39 @@ The standard flags are `--repo`, `--db`, `--vectors`, `--model`, `--transport`,
 project's `.diarykg/` files. The diary's source file is read from
 `.diarykg/config.json`, so serving takes no `--source`.
 
-### Wire it up in an MCP client
+### Claude Code plugin
 
-Most MCP clients use a JSON config file. Example `.mcp.json` for Claude Code or Kilo Code:
+In Claude Code, install the `diarykg` plugin instead of editing `.mcp.json`.
+It brings the server and the DiaryKG skill. It runs the globally installed
+`diarykg` (see [Installation](#installation)) and never installs Python:
+
+```
+/plugin marketplace add Flux-Frontiers/KGRAG
+/plugin install diarykg@flux-frontiers
+```
+
+Turn on auto-update for the `flux-frontiers` marketplace in `/plugin` to get
+each release.
+
+The plugin starts the server for the project that Claude Code has open, so
+build the diary with that directory as `ROOT`. In a project with no built
+diary (`.diarykg/graph.sqlite`), the server refuses to start and creates no
+files. Under the plugin, each tool is named
+`mcp__plugin_diarykg_diarykg__<tool>`, for example
+`mcp__plugin_diarykg_diarykg__entries`, and the skill is `diarykg:diarykg`.
+Every tool and its parameters are listed in
+[plugin/skills/diarykg/references/tools.md](plugin/skills/diarykg/references/tools.md),
+which is generated from the server. Remove any `diarykg` entry from the
+project's `.mcp.json`, or Claude Code starts the server twice.
+
+To regenerate the plugin's files after changing a tool, run
+`diarykg mcp --write-plugin plugin` from the repo root;
+`tests/test_plugin.py` fails until you do.
+
+### Other MCP clients
+
+Other MCP clients use a JSON config file. Example `.mcp.json` for Kilo Code,
+or for Claude Code without the plugin:
 
 ```json
 {
@@ -285,8 +335,6 @@ Most MCP clients use a JSON config file. Example `.mcp.json` for Claude Code or 
   }
 }
 ```
-
-For per-agent setup steps, run `/setup-diarykg-mcp` in Claude Code (the slash command at [.claude/commands/setup-diarykg-mcp.md](.claude/commands/setup-diarykg-mcp.md) walks through the Claude Code, Cline, Claude Desktop, GitHub Copilot, and Kilo Code variants).
 
 ---
 
@@ -409,15 +457,15 @@ diary_kg/
 
 ## Dependencies
 
-- `doc-kg ≥ 0.30.0` — hybrid semantic + structural document knowledge graph
-- `kgmodule-utils[mcp] ≥ 0.35.0` — shared embedding, model cache, and snapshot utilities
+- `doc-kg >= 0.31.1` -- hybrid semantic + structural document knowledge graph
+- `kgmodule-utils[mcp] >= 0.37.0` -- shared embedding, model cache, and snapshot utilities
 - `spacy ≥ 3.8` with `en_core_web_sm` model
 - `sentence-transformers ≥ 5.4.1`, below 6
 - `transformers ≥ 4.57`
 - `mcp ≥ 1.0` — Model Context Protocol SDK
 - `rich ≥ 14.3` — terminal output and progress bars
 
-Optional extras (`viz`, `viz3d`, `dev`) are documented in [pyproject.toml](pyproject.toml).
+Optional extras (`viz`, `viz3d`) are documented in [pyproject.toml](pyproject.toml). Dev tooling is a Poetry group, not an extra: `poetry install --with dev`.
 
 ---
 

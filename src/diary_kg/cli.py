@@ -887,10 +887,12 @@ def _build_server(repo: Path, db: Path | None, vectors: Path | None, model: str 
     return build_server(repo, db, vectors, model)
 
 
+# package= is explicit: an editable install maps no import name to its
+# distribution, so kg_utils cannot find it for --write-plugin.
 #: ``diarykg mcp [--repo DIR] [--db FILE] [--vectors FILE] [--model NAME]
 #: [--transport stdio|streamable-http] [--host H] [--port N] [--manifest]``.
 #: Registering it imports neither ``mcp`` nor the server module.
-mcp_command = add_mcp_command(cli, _build_server)
+mcp_command = add_mcp_command(cli, _build_server, package="diary-kg")
 
 
 # ---------------------------------------------------------------------------

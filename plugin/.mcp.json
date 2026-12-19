@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "diarykg": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/diarykg-mcp",
+      "args": [
+        "--repo",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

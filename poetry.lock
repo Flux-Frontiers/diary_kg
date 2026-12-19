@@ -6413,4 +6413,4 @@ viz3d = ["PyQt5", "markdown", "param", "pyvista", "pyvistaqt", "trame-vtk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "8c5c3eca4b01734035eaf41548910ff0b2ef8386e69148aa9562603df1bd6b9a"
+content-hash = "0a10f643bf508fbac562f618435271943c2c5ca9f4fed2b3dd4f0f5cf945906d"
