@@ -310,12 +310,17 @@ def test_banner_reports_the_store_actually_serving(diary, capsys):
     assert f"vectors : {diary.resolve() / '.diarykg' / 'vectors.sqlite'}" in err
 
 
-def test_a_project_without_a_graph_is_refused_not_served_empty(tmp_path):
-    with pytest.raises(BaseException) as info:  # noqa: PT011 -- ExceptionGroup from the task group
-        _session(build_server(tmp_path), lambda c: c.call_tool("stats", {}))
-    assert "no graph at" in repr(info.value) or any(
-        "no graph at" in str(e) for e in getattr(info.value, "exceptions", ())
-    )
+def test_a_project_without_a_graph_starts_and_each_call_reports_it(tmp_path):
+    """The server starts in any folder; a missing graph is the call's error."""
+
+    async def calls(client):
+        listed = await client.list_tools()
+        return listed, await client.call_tool("stats", {})
+
+    listed, result = _session(build_server(tmp_path), calls)
+    assert listed.tools
+    assert result.isError
+    assert "no graph at" in result.content[0].text
     assert not (tmp_path / ".diarykg").exists()
 
 
