@@ -589,26 +589,28 @@ class DiaryKG:
     def _build_dockg(self, dockg: Any, *, discover_similar: bool = True) -> None:
         """Build the DocKG graph, then its vectors.
 
-        DocKG reads a chunk file's frontmatter as text. For a Markdown journal
-        it is taken back out before anything is embedded, so results and
-        vectors hold only what the author wrote.
+        DocKG reads a chunk file's frontmatter as text. It is taken back out
+        before anything is embedded, so results and vectors hold only what the
+        author wrote. A text diary's ``[Topics: ...]`` line goes too. Left in,
+        the two made up most of the first chunk of every text-diary entry, and
+        that chunk could not be found by its own words.
 
         :param dockg: The DocKG to build.
         :param discover_similar: Link similar chunks after indexing.
         """
-        if not self._is_markdown():
-            dockg.build(wipe=True, discover_similar=discover_similar)
-            return
         import sqlite3  # pylint: disable=import-outside-toplevel
 
+        # A Markdown journal keeps its topics line in the stored text.
+        preamble = _FM_RE if self._is_markdown() else _PREAMBLE_RE
         dockg.build_graph(wipe=True)
         with sqlite3.connect(str(self._db_path)) as con:
             rows = con.execute(
-                "SELECT id, text FROM nodes WHERE text LIKE '---%' AND kind IN ('chunk', 'document')"
+                "SELECT id, text FROM nodes WHERE (text LIKE '---%' OR text LIKE '[Topics:%')"
+                " AND kind IN ('chunk', 'document')"
             ).fetchall()
             con.executemany(
                 "UPDATE nodes SET text=? WHERE id=?",
-                [(_FM_RE.sub("", text).strip(), node_id) for node_id, text in rows],
+                [(preamble.sub("", text).strip(), node_id) for node_id, text in rows],
             )
         con.close()
         dockg.store.rebuild_fts()

@@ -468,6 +468,7 @@ class TestClose:
         with (
             patch.object(Path, "unlink", tracking_unlink),
             patch("doc_kg.kg.DocKG"),
+            patch.object(DiaryKG, "_build_dockg"),
             patch.object(DiaryKG, "_inject_topic_edges", return_value=0),
             patch.object(DiaryKG, "_enrich_metadata", return_value=0),
         ):

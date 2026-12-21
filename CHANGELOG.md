@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A text diary's entry openings are searchable again.** The first chunk of
+  each entry file was embedded with the file's YAML frontmatter and its
+  `[Topics: ...]` line, which outweighed the prose: in Pepys, the stored vector
+  for 2 September 1666 matched its frontmatter at 0.88 and its own text at
+  0.61, and a near-verbatim quote could not find it. Text diaries now take
+  both out before embedding, as Markdown journals already took out the
+  frontmatter. Rebuild existing text-diary indices (`rebuild_index`) to pick
+  this up.
+
 ## [0.106.0] - 2026-12-19
 
 ### Added
