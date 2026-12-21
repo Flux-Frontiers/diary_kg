@@ -589,30 +589,73 @@ class DiaryKG:
     def _build_dockg(self, dockg: Any, *, discover_similar: bool = True) -> None:
         """Build the DocKG graph, then its vectors.
 
-        DocKG reads a chunk file's frontmatter as text. For a Markdown journal
-        it is taken back out before anything is embedded, so results and
-        vectors hold only what the author wrote.
+        DocKG reads a chunk file's frontmatter as text. It is taken back out
+        before anything is embedded, so results and vectors hold only what the
+        author wrote. A text diary's ``[Topics: ...]`` line goes too. Left in,
+        the two made up most of the first chunk of every text-diary entry, and
+        that chunk could not be found by its own words.
 
         :param dockg: The DocKG to build.
         :param discover_similar: Link similar chunks after indexing.
         """
-        if not self._is_markdown():
-            dockg.build(wipe=True, discover_similar=discover_similar)
-            return
         import sqlite3  # pylint: disable=import-outside-toplevel
 
+        # A Markdown journal keeps its topics line in the stored text.
+        preamble = _FM_RE if self._is_markdown() else _PREAMBLE_RE
         dockg.build_graph(wipe=True)
         with sqlite3.connect(str(self._db_path)) as con:
             rows = con.execute(
-                "SELECT id, text FROM nodes WHERE text LIKE '---%' AND kind IN ('chunk', 'document')"
+                "SELECT id, text FROM nodes WHERE (text LIKE '---%' OR text LIKE '[Topics:%')"
+                " AND kind IN ('chunk', 'document')"
             ).fetchall()
             con.executemany(
                 "UPDATE nodes SET text=? WHERE id=?",
-                [(_FM_RE.sub("", text).strip(), node_id) for node_id, text in rows],
+                [(preamble.sub("", text).strip(), node_id) for node_id, text in rows],
             )
         con.close()
+        self._drop_empty_chunks()
         dockg.store.rebuild_fts()
         dockg.build_index(wipe=True, discover_similar=discover_similar)
+
+    def _drop_empty_chunks(self) -> int:
+        """Delete chunks that hold nothing but a preamble, keeping reading order.
+
+        DocKG can split a chunk file's frontmatter and topics line into a chunk
+        of its own. Stripped, it is empty, and embedded it would be a bare
+        ``KIND/NAME/FILE`` header that matches every query a little. Each one's
+        ``NEXT`` neighbors are joined so reading order skips it.
+
+        :return: Number of chunks deleted.
+        """
+        import sqlite3  # pylint: disable=import-outside-toplevel
+
+        with sqlite3.connect(str(self._db_path)) as con:
+            empty = [
+                node_id
+                for node_id, text in con.execute("SELECT id, text FROM nodes WHERE kind='chunk'")
+                if not _PREAMBLE_RE.sub("", text or "").strip()
+            ]
+            for node_id in empty:
+                before = [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT src FROM edges WHERE rel='NEXT' AND dst=?", (node_id,)
+                    )
+                ]
+                after = [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT dst FROM edges WHERE rel='NEXT' AND src=?", (node_id,)
+                    )
+                ]
+                con.executemany(
+                    "INSERT OR IGNORE INTO edges (src, rel, dst) VALUES (?, 'NEXT', ?)",
+                    [(b, a) for b in before for a in after],
+                )
+                con.execute("DELETE FROM edges WHERE src=? OR dst=?", (node_id, node_id))
+                con.execute("DELETE FROM nodes WHERE id=?", (node_id,))
+        con.close()
+        return len(empty)
 
     def _inject_topic_edges(self) -> int:
         """Inject classifier-derived topic nodes and HAS_TOPIC edges into the graph.

@@ -227,6 +227,93 @@ def test_index_holds_whole_chunks_without_frontmatter(tmp_path):
     con.close()
 
 
+class _RecordingEmbedder(_LengthEmbedder):
+    """Keeps every text it is asked to embed."""
+
+    def __init__(self):
+        self.seen: list[str] = []
+
+    def embed_texts(self, texts, encode_batch_size: int = 128):
+        self.seen.extend(texts)
+        return super().embed_texts(texts, encode_batch_size)
+
+
+def test_text_diary_embeds_no_frontmatter_or_topics(tmp_path):
+    """A text diary's chunk files carry frontmatter and a topics line; neither is embedded.
+
+    Before the fix the first chunk of every entry was embedded from the YAML
+    header, so a near-verbatim quote of Pepys's opening line could not find it.
+    """
+    kg_dir = tmp_path / ".diarykg"
+    corpus = kg_dir / "corpus"
+    corpus.mkdir(parents=True)
+    (kg_dir / "config.json").write_text(json.dumps({"source_file": "diary.txt"}), encoding="utf-8")
+    prose = (
+        "Jane called us up about three in the morning, to tell us of a great fire they saw"
+        " in the City. So I rose and slipped on my nightgowne, and went to her window."
+    )
+    (corpus / "entry_0000_chunk_0.md").write_text(
+        "---\nsource_file: diary.txt\nentry_index: 0\ntimestamp: 1666-09-02T00:00\n"
+        "category: pepys_domestic\ntopics: pepys_domestic:0.8330\n---\n\n"
+        "[Topics: pepys_domestic, pepys_social]\n\n" + prose + "\n",
+        encoding="utf-8",
+    )
+    kg = DiaryKG(tmp_path)
+    assert not kg._is_markdown()
+    embedder = _RecordingEmbedder()
+    dockg = DocKG(
+        str(corpus),
+        str(kg.db_path),
+        embedder=embedder,
+        **kg._dockg_vector_kwargs(),
+        **kg._dockg_chunk_kwargs(),
+    )
+    kg._build_dockg(dockg, discover_similar=False)
+    dockg.close()
+    indexed = [t for t in embedder.seen if t.startswith("KIND:")]
+    assert indexed, "nothing was indexed"
+    for text in indexed:
+        assert "timestamp:" not in text
+        assert "[Topics:" not in text
+    assert any("Jane called us up" in t for t in indexed)
+    # A chunk that held only the preamble is gone, not embedded as a bare header.
+    assert all(t.split("TEXT:", 1)[-1].strip() for t in indexed if t.startswith("KIND: chunk"))
+
+
+def test_text_diary_drops_preamble_only_chunk_and_keeps_reading_order(tmp_path):
+    """DocKG can split the preamble into a chunk of its own; it must not survive empty."""
+    kg_dir = tmp_path / ".diarykg"
+    corpus = kg_dir / "corpus"
+    corpus.mkdir(parents=True)
+    (kg_dir / "config.json").write_text(json.dumps({"source_file": "diary.txt"}), encoding="utf-8")
+    kg = DiaryKG(tmp_path)
+    dockg = DocKG(str(corpus), str(kg.db_path), embedder=_RecordingEmbedder())
+    dockg.build_graph(wipe=True)
+    con = sqlite3.connect(kg.db_path)
+    con.executemany(
+        "INSERT INTO nodes (id, kind, name, text) VALUES (?, 'chunk', ?, ?)",
+        [
+            ("chunk:a.md:0000", "a0", "Last words of the day before."),
+            ("chunk:b.md:0000", "b0", "---\ntimestamp: 1666-09-02T00:00\n---\n\n[Topics: x]"),
+            ("chunk:b.md:0001", "b1", "Jane called us up about three in the morning."),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO edges (src, rel, dst) VALUES (?, 'NEXT', ?)",
+        [("chunk:a.md:0000", "chunk:b.md:0000"), ("chunk:b.md:0000", "chunk:b.md:0001")],
+    )
+    con.commit()
+    con.close()
+    kg._drop_empty_chunks()
+    con = sqlite3.connect(kg.db_path)
+    ids = {r[0] for r in con.execute("SELECT id FROM nodes WHERE kind='chunk'")}
+    nxt = con.execute("SELECT src, dst FROM edges WHERE rel='NEXT'").fetchall()
+    con.close()
+    dockg.close()
+    assert "chunk:b.md:0000" not in ids
+    assert nxt == [("chunk:a.md:0000", "chunk:b.md:0001")]
+
+
 @pytest.fixture
 def model_free(monkeypatch):
     """Replace only the two model loads; the rest of the build is real."""
