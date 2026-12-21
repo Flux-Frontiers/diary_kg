@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both out before embedding, as Markdown journals already took out the
   frontmatter. Rebuild existing text-diary indices (`rebuild_index`) to pick
   this up.
+- **No more header-only chunks.** DocKG could split a chunk file's preamble
+  into a chunk of its own; stripped, it was empty and was embedded as a bare
+  `KIND/NAME/FILE` header (187 in the Knowledge Press diaries). Such chunks
+  are now deleted before indexing, and their `NEXT` neighbors are joined.
 
 ## [0.106.0] - 2026-12-19
 

@@ -613,8 +613,49 @@ class DiaryKG:
                 [(preamble.sub("", text).strip(), node_id) for node_id, text in rows],
             )
         con.close()
+        self._drop_empty_chunks()
         dockg.store.rebuild_fts()
         dockg.build_index(wipe=True, discover_similar=discover_similar)
+
+    def _drop_empty_chunks(self) -> int:
+        """Delete chunks that hold nothing but a preamble, keeping reading order.
+
+        DocKG can split a chunk file's frontmatter and topics line into a chunk
+        of its own. Stripped, it is empty, and embedded it would be a bare
+        ``KIND/NAME/FILE`` header that matches every query a little. Each one's
+        ``NEXT`` neighbors are joined so reading order skips it.
+
+        :return: Number of chunks deleted.
+        """
+        import sqlite3  # pylint: disable=import-outside-toplevel
+
+        with sqlite3.connect(str(self._db_path)) as con:
+            empty = [
+                node_id
+                for node_id, text in con.execute("SELECT id, text FROM nodes WHERE kind='chunk'")
+                if not _PREAMBLE_RE.sub("", text or "").strip()
+            ]
+            for node_id in empty:
+                before = [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT src FROM edges WHERE rel='NEXT' AND dst=?", (node_id,)
+                    )
+                ]
+                after = [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT dst FROM edges WHERE rel='NEXT' AND src=?", (node_id,)
+                    )
+                ]
+                con.executemany(
+                    "INSERT OR IGNORE INTO edges (src, rel, dst) VALUES (?, 'NEXT', ?)",
+                    [(b, a) for b in before for a in after],
+                )
+                con.execute("DELETE FROM edges WHERE src=? OR dst=?", (node_id, node_id))
+                con.execute("DELETE FROM nodes WHERE id=?", (node_id,))
+        con.close()
+        return len(empty)
 
     def _inject_topic_edges(self) -> int:
         """Inject classifier-derived topic nodes and HAS_TOPIC edges into the graph.

@@ -276,6 +276,42 @@ def test_text_diary_embeds_no_frontmatter_or_topics(tmp_path):
         assert "timestamp:" not in text
         assert "[Topics:" not in text
     assert any("Jane called us up" in t for t in indexed)
+    # A chunk that held only the preamble is gone, not embedded as a bare header.
+    assert all(t.split("TEXT:", 1)[-1].strip() for t in indexed if t.startswith("KIND: chunk"))
+
+
+def test_text_diary_drops_preamble_only_chunk_and_keeps_reading_order(tmp_path):
+    """DocKG can split the preamble into a chunk of its own; it must not survive empty."""
+    kg_dir = tmp_path / ".diarykg"
+    corpus = kg_dir / "corpus"
+    corpus.mkdir(parents=True)
+    (kg_dir / "config.json").write_text(json.dumps({"source_file": "diary.txt"}), encoding="utf-8")
+    kg = DiaryKG(tmp_path)
+    dockg = DocKG(str(corpus), str(kg.db_path), embedder=_RecordingEmbedder())
+    dockg.build_graph(wipe=True)
+    con = sqlite3.connect(kg.db_path)
+    con.executemany(
+        "INSERT INTO nodes (id, kind, name, text) VALUES (?, 'chunk', ?, ?)",
+        [
+            ("chunk:a.md:0000", "a0", "Last words of the day before."),
+            ("chunk:b.md:0000", "b0", "---\ntimestamp: 1666-09-02T00:00\n---\n\n[Topics: x]"),
+            ("chunk:b.md:0001", "b1", "Jane called us up about three in the morning."),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO edges (src, rel, dst) VALUES (?, 'NEXT', ?)",
+        [("chunk:a.md:0000", "chunk:b.md:0000"), ("chunk:b.md:0000", "chunk:b.md:0001")],
+    )
+    con.commit()
+    con.close()
+    kg._drop_empty_chunks()
+    con = sqlite3.connect(kg.db_path)
+    ids = {r[0] for r in con.execute("SELECT id FROM nodes WHERE kind='chunk'")}
+    nxt = con.execute("SELECT src, dst FROM edges WHERE rel='NEXT'").fetchall()
+    con.close()
+    dockg.close()
+    assert "chunk:b.md:0000" not in ids
+    assert nxt == [("chunk:a.md:0000", "chunk:b.md:0001")]
 
 
 @pytest.fixture
