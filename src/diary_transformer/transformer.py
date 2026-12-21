@@ -200,7 +200,7 @@ class DiaryTransformer:
     def _segment(
         self,
         content: str,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
         timestamp: datetime | None = None,
     ) -> list[str]:
         return segment_content(
@@ -264,7 +264,7 @@ class DiaryTransformer:
         self,
         entries: list[DiaryEntry],
         seed: int | None = None,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
     ) -> list[EntryChunk]:
         """Segment, categorise, and classify a list of diary entries.
 
@@ -387,7 +387,7 @@ class DiaryTransformer:
         output_path: str,
         batch_size: int = 20,
         seed: int | None = None,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
         summary_file: str | None = None,
     ) -> None:
         """One-shot transformation: parse, sample, transform, save.
@@ -456,7 +456,7 @@ class DiaryTransformer:
         corpus_dir: str,
         batch_size: int = 20,
         seed: int | None = None,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
         source_file: str | None = None,
         embed_cache: str | None = None,
         embed_model: str = DEFAULT_MODEL,
@@ -495,7 +495,8 @@ class DiaryTransformer:
         :param batch_size: Number of diverse entries to sample (0 = all).
         :param seed: RNG seed for reproducible diversity sampling.
         :param max_chunks_per_entry: Max chunks emitted per entry of a text
-            diary. Markdown entries keep every chunk.
+            diary; a cap drops the rest of the entry, 0 keeps every chunk.
+            Markdown entries keep every chunk.
         :param source_file: Override provenance path written into frontmatter.
             Defaults to the basename of *input_path*. For a Markdown folder it
             names the folder, and each chunk cites its own file inside it.
@@ -615,7 +616,7 @@ class DiaryTransformer:
         state_file: str,
         batch_size: int = 20,
         seed: int | None = None,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
         resume_mode: bool = False,
         summary_file: str | None = None,
     ) -> None:

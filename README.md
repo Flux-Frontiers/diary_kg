@@ -172,7 +172,11 @@ diarykg build --source pepys/pepys_enriched_full.txt
 diarykg build --source pepys/pepys_enriched_full.txt --update
 
 # Configure chunking
-diarykg build --source diary.txt --chunking semantic --chunk-size 800 --max-chunks 5
+diarykg build --source diary.txt --chunking semantic --chunk-size 800
+
+# Sample instead of indexing everything: keep at most 5 chunks per entry.
+# A cap drops the rest of each longer entry; the default, 0, keeps all of it.
+diarykg build --source diary.txt --max-chunks 5
 
 # Capture a snapshot immediately after the build
 diarykg build --source diary.txt --snapshot

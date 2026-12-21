@@ -94,9 +94,10 @@ def cli():
 @click.option(
     "--max-chunks",
     "-m",
-    default=3,
+    default=0,
     show_default=True,
-    help="Max chunks per entry of a .txt diary. Markdown entries keep every chunk.",
+    help="Max chunks per entry of a .txt diary; a cap drops the rest of the entry, "
+    "0 keeps every chunk. Markdown entries keep every chunk.",
 )
 @click.option(
     "--chunking",

@@ -154,7 +154,7 @@ def segment_content(
     max_chunk_length: int,
     chunking_strategy: str,
     sentences_per_chunk: int,
-    max_chunks_per_entry: int = 3,
+    max_chunks_per_entry: int = 0,
     timestamp: datetime | None = None,  # kept for backward-compat; unused
 ) -> list[str]:
     """Segment diary entry content into one or more chunks.
@@ -165,7 +165,8 @@ def segment_content(
     :param max_chunk_length: Hard character cap per chunk.
     :param chunking_strategy: ``"semantic"``, ``"sentence_group"``, or ``"hybrid"``.
     :param sentences_per_chunk: Target sentences per chunk (sentence_group / hybrid).
-    :param max_chunks_per_entry: Maximum chunks emitted per entry.
+    :param max_chunks_per_entry: Maximum chunks emitted per entry; 0 or less
+        keeps every chunk. A cap drops text: the shortest chunks after the first.
     :param timestamp: Unused; retained for API compatibility.
     :return: List of non-trivial chunk strings.
     """
@@ -187,9 +188,10 @@ def segment_content(
 
     filtered = [c.strip() for c in chunks if c.strip() and not is_meaningless_fragment(c.strip())]
 
-    if len(filtered) > max_chunks_per_entry:
-        # Keep first chunk; fill remaining slots with longest remaining chunks
-        rest = sorted(filtered[1:], key=len, reverse=True)
-        filtered = [filtered[0]] + rest[: max_chunks_per_entry - 1]
+    if 0 < max_chunks_per_entry < len(filtered):
+        # Keep the first chunk and the longest of the rest, in text order.
+        longest = sorted(range(1, len(filtered)), key=lambda i: len(filtered[i]), reverse=True)
+        keep = {0, *longest[: max_chunks_per_entry - 1]}
+        filtered = [c for i, c in enumerate(filtered) if i in keep]
 
     return filtered
