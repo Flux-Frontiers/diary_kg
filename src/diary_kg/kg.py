@@ -343,7 +343,7 @@ class DiaryKG:
         self,
         batch_size: int = 0,
         seed: int | None = None,
-        max_chunks_per_entry: int = 3,
+        max_chunks_per_entry: int = 0,
         chunking_strategy: str = "sentence_group",
         chunk_size: int = 512,
         sentences_per_chunk: int = 4,
@@ -363,7 +363,8 @@ class DiaryKG:
         :param batch_size: Entries to sample (``0`` = all).
         :param seed: RNG seed for reproducible sampling.
         :param max_chunks_per_entry: Max chunks emitted per entry of a text
-            diary. Markdown entries keep every chunk.
+            diary; a cap drops the rest of the entry, 0 keeps every chunk.
+            Markdown entries keep every chunk.
         :param chunking_strategy: ``sentence_group`` | ``semantic`` | ``hybrid``.
         :param chunk_size: Max characters per chunk.
         :param sentences_per_chunk: Sentences per chunk for sentence_group/hybrid.

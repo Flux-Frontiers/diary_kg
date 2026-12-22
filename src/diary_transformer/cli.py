@@ -51,9 +51,9 @@ _seed_option = click.option("--seed", default=None, type=int, help="RNG seed for
 _max_chunks_option = click.option(
     "--max-chunks-per-entry",
     "-m",
-    default=3,
+    default=0,
     show_default=True,
-    help="Max chunks emitted per diary entry.",
+    help="Max chunks emitted per diary entry; a cap drops the rest, 0 keeps every chunk.",
 )
 _workers_option = click.option(
     "--workers", "-w", default=1, show_default=True, help="Parallel workers for feature extraction."
