@@ -26,7 +26,10 @@ ENTRY = (
 
 @pytest.fixture(scope="module")
 def nlp():
-    return spacy.load("en_core_web_sm")
+    """A rule-based sentence splitter: no model download needed."""
+    pipeline = spacy.blank("en")
+    pipeline.add_pipe("sentencizer")
+    return pipeline
 
 
 def _segment(nlp, cap: int, sentences_per_chunk: int = 2) -> list[str]:
