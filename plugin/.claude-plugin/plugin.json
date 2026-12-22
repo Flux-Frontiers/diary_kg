@@ -1,6 +1,6 @@
 {
   "name": "diarykg",
-  "version": "0.106.1",
+  "version": "0.107.0",
   "description": "A knowledge graph builder and semantic search engine for diaries and journals",
   "author": {
     "name": "Eric G. Suchanek, PhD"
