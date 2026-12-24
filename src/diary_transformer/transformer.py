@@ -476,8 +476,8 @@ class DiaryTransformer:
         Directory layout::
 
             <corpus_dir>/
-              entry_0042_chunk_0.md
-              entry_0042_chunk_1.md
+              entry_0042_chunk_0000.md
+              entry_0042_chunk_0001.md
               ...
 
         Frontmatter fields per chunk::
@@ -578,7 +578,7 @@ class DiaryTransformer:
                 # a "# comment" in fenced code. DocKG would split there.
                 body = re.sub(r"^(?=#{1,6}\s)", " ", body, flags=re.MULTILINE)
 
-            fname = f"entry_{eidx:04d}_chunk_{cidx}.md"
+            fname = f"entry_{eidx:04d}_chunk_{cidx:04d}.md"
             (out_dir / fname).write_text(frontmatter + "\n" + body, encoding="utf-8")
             written += 1
 

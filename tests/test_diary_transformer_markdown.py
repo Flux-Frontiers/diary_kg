@@ -145,7 +145,7 @@ def test_ingest_writes_every_chunk_with_its_own_file(journal, tmp_path, monkeypa
         self.topic_classifier = TopicClassifier(str(topics))
 
     monkeypatch.setattr(DiaryTransformer, "_init_models", without_models)
-    items = "\n".join(f"- Item {i} on its own line." for i in range(9))
+    items = "\n".join(f"- Item {i} on its own line." for i in range(12))
     (journal / "2026-12-12.md").write_text(f"# Day\n\n## Long\n\n{items}\n", encoding="utf-8")
     (journal / "2026-12-13.md").write_text("# Day\n\n```\n# a comment\n```\n", encoding="utf-8")
     corpus = tmp_path / "corpus"
@@ -156,6 +156,10 @@ def test_ingest_writes_every_chunk_with_its_own_file(journal, tmp_path, monkeypa
 
     texts = [p.read_text(encoding="utf-8") for p in sorted(corpus.glob("*.md"))]
     assert len(texts) == written
+    # In name order, a day's parts are in reading order: part 10 after part 9.
+    long_day = [f for f in map(_parse_frontmatter, texts) if f["source_file"].endswith("12-12.md")]
+    assert len(long_day) > 10
+    assert [int(f["chunk_index"]) for f in long_day] == list(range(len(long_day)))
     assert {_parse_frontmatter(t)["source_file"] for t in texts} == {
         f"journal/{name}"
         for name in (
@@ -166,7 +170,7 @@ def test_ingest_writes_every_chunk_with_its_own_file(journal, tmp_path, monkeypa
             "trip.md",
         )
     }
-    assert sum("\nLong\n" in t for t in texts) == 9  # past the cap of 3
+    assert sum("\nLong\n" in t for t in texts) == 12  # past the cap of 3
     assert {_parse_frontmatter(t)["category"] for t in texts} == {"app", "general"}
     assert "\n # a comment\n" in texts[-1]  # DocKG would read it as a heading
     assert not list(tmp_path.glob("*_chunks.*"))
