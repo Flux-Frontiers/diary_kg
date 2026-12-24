@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Chunk files sort in reading order.** They were named `chunk_1` to
+  `chunk_10` with no leading zeros, so an entry of more than ten chunks was
+  indexed with chunk 10 before chunk 2, and its `NEXT` links followed that
+  order. Names now have four digits (`entry_0042_chunk_0010.md`). Chunk ids
+  hold the file name, so they change when a diary is rebuilt; an existing
+  index keeps its old names until then.
+
 ## [0.107.0] - 2026-12-21
 
 ### Changed

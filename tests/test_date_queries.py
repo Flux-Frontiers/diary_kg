@@ -168,7 +168,7 @@ def test_a_period_may_be_thousands_of_scattered_chunks(journal):
     """SQLite allows a long list of IDs but not a long chain of conditions."""
     with DiaryKG(journal) as kg:
         dockg = kg._load_dockg()
-        wanted = "chunk:entry_0003_chunk_0.md:0000"
+        wanted = "chunk:entry_0003_chunk_0000.md:0000"
         window = {wanted, "chunk:o'clock"} | {f"chunk:x{i}" for i in range(0, 40000, 2)}
         assert [nid for nid, _ in kg._fused_chunk_seeds(dockg, "whale", 5, window)] == [wanted]
 
