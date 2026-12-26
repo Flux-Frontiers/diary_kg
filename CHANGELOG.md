@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.108.0] - 2026-12-26
+
+### Added
+
+- **The `diarykg` plugin also installs in Codex.** It forwards `DIARYKG_REPO`,
+  `KG_EMBED_DEVICE` and `KGRAG_MODEL_DIR` to the server, which Codex would
+  otherwise start without them.
+
+### Changed
+
+- Requires `kgmodule-utils>=0.40.0`, for the generated Codex files.
+- Date ranges are checked by the shared `kg_utils.temporal.check_period`. It
+  accepts and refuses the same dates; a reversed range now reads
+  `start '1666-10' is after end '1666-09'`.
+
 ### Fixed
 
 - **A text source with no diary entries no longer wipes the index.**
@@ -21,10 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chunks of one corpus file, not adjacent entries, and `reindex` adds no
   `SIMILAR_TO` edges. The MCP server's instructions, the README and
   `reindex --help` now say so.
+- **The docs describe a project with no index correctly.** The MCP server
+  starts there and each tool call returns an error; the README and the skill
+  said it refuses to start.
 - **Chunk files sort in reading order.** They were named `chunk_1` to
   `chunk_10` with no leading zeros, so an entry of more than ten chunks was
-  indexed with chunk 10 before chunk 2, and its `NEXT` links followed that
-  order. Names now have four digits (`entry_0042_chunk_0010.md`). Chunk ids
+  indexed with chunk 10 before chunk 2. Names now have four digits (`entry_0042_chunk_0010.md`). Chunk ids
   hold the file name, so they change when a diary is rebuilt; an existing
   index keeps its old names until then.
 

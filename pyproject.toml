@@ -52,7 +52,7 @@ packages = [
 # ---------------------------------------------------------------------------
 [project]
 name = "diary-kg"
-version = "0.107.0"
+version = "0.108.0"
 description = "A knowledge graph builder and semantic search engine for diaries and journals"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -102,7 +102,8 @@ dependencies = [
     # stats() is the fleet stats shape, and LanceDB is gone.
     # 0.35.0: query() and pack() return kg_utils.contract's NodeList.
     # 0.37.0: `diarykg mcp --write-plugin`, which generates plugin/.
-    "kgmodule-utils[mcp]>=0.37.0",
+    # 0.40.0: the same command also writes the plugin's Codex files.
+    "kgmodule-utils[mcp]>=0.40.0",
     "numpy>=1.24.0",
     "pandas>=2.0.0",
     "rich>=14.3.3,<15",

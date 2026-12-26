@@ -36,7 +36,7 @@ from kg_utils.embed import DEFAULT_MODEL as DEFAULT_MODEL
 from kg_utils.embed import KNOWN_MODELS
 from kg_utils.embedder import wrap_embedder
 from kg_utils.stats import kg_stats, stats_from_store
-from kg_utils.temporal import OCCURRED_START, parse_temporal, read_span, temporal_metadata
+from kg_utils.temporal import check_period, read_span, temporal_metadata
 from kg_utils.validation import MAX_HOP, MAX_MAX_NODES, bounded_int
 
 _FM_RE = re.compile(r"^---\n(.*?)\n---", re.DOTALL)
@@ -846,19 +846,9 @@ class DiaryKG:
         :raises ValueError: If a bound is not an ISO date, or *date_from* is
             after *date_to*.
         """
-        for bound in (date_from, date_to):
-            try:
-                parse_temporal(bound)
-            except ValueError as exc:
-                raise ValueError(
-                    f"not a date: {bound!r} (use 2026, 2026-10 or 2026-10-06)"
-                ) from exc
+        check_period(date_from, date_to)
         if not (date_from or date_to):
             return None
-        if date_from and date_to:
-            last = read_span({OCCURRED_START: date_to})
-            if last and not last.overlaps(date_from):
-                raise ValueError(f"date_from {date_from!r} is after date_to {date_to!r}")
         inside: dict[tuple[str, str], bool] = {}
         ids = set()
         for node_id, timestamp, source in self._chunk_rows("id, timestamp, diary_source_file"):

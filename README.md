@@ -7,7 +7,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0-blue.svg)](https://www.elastic.co/licensing/elastic-license)
-[![Version](https://img.shields.io/badge/version-0.107.0-blue.svg)](https://github.com/Flux-Frontiers/diary_kg/releases)
+[![Version](https://img.shields.io/badge/version-0.108.0-blue.svg)](https://github.com/Flux-Frontiers/diary_kg/releases)
 [![CI](https://github.com/Flux-Frontiers/diary_kg/actions/workflows/ci.yml/badge.svg)](https://github.com/Flux-Frontiers/diary_kg/actions/workflows/ci.yml)
 [![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.19865197-blue.svg)](https://doi.org/10.5281/zenodo.19865197)
@@ -313,14 +313,22 @@ each release.
 
 The plugin starts the server for the project that Claude Code has open, so
 build the diary with that directory as `ROOT`. In a project with no built
-diary (`.diarykg/graph.sqlite`), the server refuses to start and creates no
-files. Under the plugin, each tool is named
+diary (`.diarykg/graph.sqlite`), the server creates no files and each tool call
+returns an error, unless `DIARYKG_REPO` names a project to use instead. Under the plugin, each tool is named
 `mcp__plugin_diarykg_diarykg__<tool>`, for example
 `mcp__plugin_diarykg_diarykg__entries`, and the skill is `diarykg:diarykg`.
 Every tool and its parameters are listed in
 [plugin/skills/diarykg/references/tools.md](plugin/skills/diarykg/references/tools.md),
 which is generated from the server. Remove any `diarykg` entry from the
 project's `.mcp.json`, or Claude Code starts the server twice.
+
+The same plugin installs in Codex, where it forwards `DIARYKG_REPO`,
+`KG_EMBED_DEVICE` and `KGRAG_MODEL_DIR` from your environment:
+
+```bash
+codex plugin marketplace add Flux-Frontiers/KGRAG
+codex plugin add diarykg@flux-frontiers
+```
 
 To regenerate the plugin's files after changing a tool, run
 `diarykg mcp --write-plugin plugin` from the repo root;

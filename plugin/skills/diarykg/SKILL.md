@@ -234,8 +234,9 @@ To configure a client by hand, add the server to `.mcp.json`:
 The server takes no `--source`; it reads the source from `config.json`. The
 plugin starts the server with `--repo ${CLAUDE_PROJECT_DIR}`, so it serves
 the `.diarykg/` of the project that Claude Code has open. In a project with
-no built diary, the server refuses to start and creates no files. Under the
-plugin, the tools are named `mcp__plugin_diarykg_diarykg__<tool>`.
+no built diary, the server creates no files and each tool call returns an
+error. Under the plugin, the tools are named
+`mcp__plugin_diarykg_diarykg__<tool>`.
 
 | Tool | Use it to |
 |---|---|
@@ -341,10 +342,10 @@ kg-rag 0.26.0 requires diary-kg 0.105.0 or later.
 | `Error: Topics file not found: <path>` | The remembered topics file moved | Pass `--topics-file` with the new path |
 | `Error: No diary entries in <file>` | The `.txt` file has no lines in the four-field form shown in "What DiaryKG indexes". The old index is kept | Convert the file to that form, or to dated Markdown files, and rebuild |
 | `Error: DiaryKG is not built yet. Run DiaryKG.build() first.` or `Error: DiaryKG is not built. Run diarykg build first.` | No index under `ROOT` | Check `ROOT`, then run `diarykg build` |
-| `diarykg: no graph at <path>/.diarykg/graph.sqlite. Build it before serving it, or point --repo/--db at the built one.` | The MCP server started on a project with no index | Build the diary, then reconnect the server |
+| `diarykg: no graph at <path>/.diarykg/graph.sqlite. Build it before serving it, or point --repo/--db at the built one.` | The MCP server is running on a project with no index | Build the diary, then call the tool again |
 | `diarykg-mcp: diarykg is not installed.` or `diarykg-mcp: refusing project virtualenv copy at <path>` | The plugin found no globally installed `diarykg` | Run the `uv tool install` command in Install |
 | `Error: not a date: 'October' (use 2026, 2026-10 or 2026-10-06)` | A date is not ISO | Pass a year, month or day |
-| `Error: date_from '1666-10' is after date_to '1666-09'` | The dates are reversed | Swap them |
+| `Error: start '1666-10' is after end '1666-09'` | The dates are reversed | Swap them |
 | `Error: No such option '--repo'.` | `ROOT` is positional on every command except `mcp` and `install-hooks` | Pass the directory as a positional argument |
 | New or edited entries are missing after `build --update` | The source has an older modification time than the chunk cache, as after restoring a backup | Run `diarykg build` without `--update` |
 | `entries` shows no titles or headings | A text diary has no headings, or the index was built with doc-kg before 0.30.0 | For a Markdown journal, rebuild |
