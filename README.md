@@ -168,7 +168,7 @@ Every command accepts a `ROOT` positional argument (default: current directory) 
 # First build — --source is required
 diarykg build --source pepys/pepys_enriched_full.txt
 
-# Incremental update (preserve existing corpus + DBs)
+# Rebuild without the wipe: reuses the chunk cache unless the source is newer
 diarykg build --source pepys/pepys_enriched_full.txt --update
 
 # Configure chunking
@@ -181,6 +181,8 @@ diarykg build --source diary.txt --max-chunks 5
 # Capture a snapshot immediately after the build
 diarykg build --source diary.txt --snapshot
 ```
+
+A source with no diary entries stops the build with an error and leaves the existing index in place.
 
 Chunking strategies: `sentence_group` (default), `semantic`, `hybrid`. Custom topic catalogs can be supplied with `--topics-file path/to/topics.yaml`; the path is remembered in `.diarykg/config.json` for later builds.
 
@@ -253,7 +255,7 @@ Snapshots are keyed by git tree hash and capture chunk/entry/node/edge counts, t
 
 ### Reindex
 
-Use after changing the embedding model or fixing an index bug, when the corpus `.md` chunk files are already up-to-date.
+Use after changing the embedding model or fixing an index bug, when the corpus `.md` chunk files are already up-to-date. It skips the `SIMILAR_TO` pass, which is slow on a large single-author diary, so the graph has no `SIMILAR_TO` edges until the next `diarykg build`.
 
 ```bash
 diarykg reindex
@@ -273,7 +275,7 @@ server, and `entries`.
 | `query(q, k, hop, max_nodes, rels, date_from, date_to)` | JSON | Hybrid dense + keyword search over diary entries: `{"query", "hits"}`, each hit with `node_id`, `score`, `summary`, `source_file`, `timestamp`, `category`, `context`, `hop`, `via_seed`. `hop` defaults to 0 (the matching entries alone); `hop=1` brings each one's graph neighbourhood after them. `date_from` and `date_to` limit the search to a period. |
 | `pack(q, k, hop, max_nodes, rels, date_from, date_to)` | Markdown | The matching entries' text as dated, sourced Markdown sections, ready for an LLM context window. |
 | `get_node(node_id)` | JSON | One node of the diary graph. |
-| `neighbors(node_id, rels, direction, limit)` | JSON | The edges touching one node and the nodes at their other ends: an entry's adjacent entries (`NEXT`), its topics, similar entries. |
+| `neighbors(node_id, rels, direction, limit)` | JSON | The edges touching one node and the nodes at their other ends: the chunks beside it in the same corpus file (`NEXT`), its topics, similar entries. |
 | `entries(date_from, date_to, limit)` | JSON | Every entry of a period in date order: `{"total", "entries"}`, each with `timestamp`, `source_file`, `title`, `opening`, `sections`, `chunks` and `metadata`. At most `limit` are returned (default 100); `total` counts them all. |
 
 `stats`, `get_node`, `neighbors` and `entries` read the graph only and never load the

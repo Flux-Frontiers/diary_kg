@@ -47,7 +47,8 @@ PREAMBLE = (
     "diary entry is chunked into 'chunk:<file>:<0000>' nodes carrying its date "
     "(timestamp), topic category and context; documents ('doc:<file>'), sections "
     "and topics ('topic:<slug>') hold them together. Edges: CONTAINS, NEXT "
-    "(adjacent entries), SIMILAR_TO, HAS_TOPIC, MENTIONS_ENTITY, HAS_KEYWORD.\n\n"
+    "(consecutive chunks of one <file>, never the next entry), SIMILAR_TO, HAS_TOPIC, "
+    "MENTIONS_ENTITY, HAS_KEYWORD.\n\n"
     "## Recommended workflows\n\n"
     "- **Orientation**: stats (entry count, temporal span, topic distribution)\n"
     "- **What happened in a period**: entries(date_from='2026-10', date_to='2026-10') "
@@ -56,8 +57,8 @@ PREAMBLE = (
     "turn 'last October' into 2026-10 first\n"
     "- **Find entries on a subject**: query → get_node\n"
     "- **Read them**: pack with a descriptive query\n"
-    "- **Read around an entry**: neighbors(node_id, rels=['NEXT']) for the entries "
-    "beside it; query/pack with hop=1 to bring each hit's neighbourhood along"
+    "- **Read around an entry**: entries with its date for that day, or the days "
+    "around it; query/pack with hop=1 to bring each hit's neighbourhood along"
 )
 
 

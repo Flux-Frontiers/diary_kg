@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A text source with no diary entries no longer wipes the index.**
+  `diarykg build` deleted the old index, wrote an empty one and exited 0.
+  It now stops before the wipe with an error and exit code 1, as a folder
+  with no dated files already did.
+- **`diarykg build --update` follows the source.** It reused the chunk cache
+  even when the source was newer, so added and edited lines were missed; the
+  cache is now rebuilt then. Chunk files of deleted entries are removed,
+  except when `--batch-size` samples the diary.
+- **`NEXT` and `reindex` are described as they work.** `NEXT` links the
+  chunks of one corpus file, not adjacent entries, and `reindex` adds no
+  `SIMILAR_TO` edges. The MCP server's instructions, the README and
+  `reindex --help` now say so.
 - **Chunk files sort in reading order.** They were named `chunk_1` to
   `chunk_10` with no leading zeros, so an entry of more than ten chunks was
   indexed with chunk 10 before chunk 2, and its `NEXT` links followed that

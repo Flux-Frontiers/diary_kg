@@ -215,16 +215,17 @@ class DiaryTransformer:
         )
 
     def _load_or_build_cache(self, input_path: str) -> list[DiaryEntry]:
-        """Return entries from chunk cache, building it first if absent."""
+        """Return entries from chunk cache, building it if absent or older than the source."""
         self._current_input_path = input_path
         base = Path(input_path).parent / f"{Path(input_path).stem}_chunks.json"
         pkl = Path(str(base).replace(".json", ".pkl"))
 
-        if pkl.exists() or base.exists():
+        cache = pkl if pkl.exists() else base
+        if cache.exists() and cache.stat().st_mtime >= Path(input_path).stat().st_mtime:
             console.print("[bold green]✓[/bold green] Found chunk cache, loading...")
             return load_chunks_from_cache(str(base))
 
-        console.print("[dim]No chunk cache found, parsing and chunking all entries...[/dim]")
+        console.print("[dim]No current chunk cache, parsing and chunking all entries...[/dim]")
         entries = parse_diary_file(input_path)
         for idx, entry in enumerate(entries):
             entry.index = idx
