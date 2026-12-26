@@ -111,15 +111,15 @@ writes a chunk cache, `<source name>_chunks.pkl`, beside the source file.
 `graph.sqlite`, `vectors.sqlite` and the chunk cache, then builds them again.
 `config.json`, `snapshots/` and your source are kept. The source, the topics
 file and the NLP models are checked before anything is deleted, so a build
-that stops on one of them leaves the old index in place.
+that stops on one of them, or on a source with no entries, leaves the old
+index in place.
 
-**After the source changes, run the full rebuild.** `--update` skips the
-wipe, and it does not track changes:
+**`--update` skips the wipe.** It still reads the whole source and rebuilds
+the index:
 
-- For a text diary, `--update` reuses the chunk cache, so lines you added or
-  edited are not read.
-- For either layout, chunk files of entries you deleted stay in `corpus/` and
-  keep appearing in results.
+- For a text diary, it reuses the chunk cache unless the source file is newer.
+- Chunk files of entries you deleted are removed. With `--batch-size` above 0
+  they are kept, because a sample adds to what is already in `corpus/`.
 
 `diarykg reindex` rebuilds `graph.sqlite` and `vectors.sqlite` from the
 existing `corpus/` without reading the source. It skips the SIMILAR_TO pass,
@@ -339,12 +339,12 @@ kg-rag 0.26.0 requires diary-kg 0.105.0 or later.
 | `Error: Source file not found: <path>` | `--source` is relative to `ROOT` | Correct the path or `ROOT` |
 | `Error: No dated Markdown files in <folder>` | No file in the folder has a date | Date the files by name or by `date:` frontmatter |
 | `Error: Topics file not found: <path>` | The remembered topics file moved | Pass `--topics-file` with the new path |
-| Build reports `0 chunks indexed`, then `entries` fails with `sqlite3.OperationalError: no such column: timestamp` | The `.txt` file has no lines in the four-field form shown in "What DiaryKG indexes". The build still replaced the old index with an empty one | Convert the file to that form, or to dated Markdown files, and rebuild |
+| `Error: No diary entries in <file>` | The `.txt` file has no lines in the four-field form shown in "What DiaryKG indexes". The old index is kept | Convert the file to that form, or to dated Markdown files, and rebuild |
 | `Error: DiaryKG is not built yet. Run DiaryKG.build() first.` or `Error: DiaryKG is not built. Run diarykg build first.` | No index under `ROOT` | Check `ROOT`, then run `diarykg build` |
 | `diarykg: no graph at <path>/.diarykg/graph.sqlite. Build it before serving it, or point --repo/--db at the built one.` | The MCP server started on a project with no index | Build the diary, then reconnect the server |
 | `diarykg-mcp: diarykg is not installed.` or `diarykg-mcp: refusing project virtualenv copy at <path>` | The plugin found no globally installed `diarykg` | Run the `uv tool install` command in Install |
 | `Error: not a date: 'October' (use 2026, 2026-10 or 2026-10-06)` | A date is not ISO | Pass a year, month or day |
 | `Error: date_from '1666-10' is after date_to '1666-09'` | The dates are reversed | Swap them |
 | `Error: No such option '--repo'.` | `ROOT` is positional on every command except `mcp` and `install-hooks` | Pass the directory as a positional argument |
-| New or edited entries are missing after `build --update` | `--update` reuses the chunk cache and keeps old chunk files | Run `diarykg build` without `--update` |
+| New or edited entries are missing after `build --update` | The source has an older modification time than the chunk cache, as after restoring a backup | Run `diarykg build` without `--update` |
 | `entries` shows no titles or headings | A text diary has no headings, or the index was built with doc-kg before 0.30.0 | For a Markdown journal, rebuild |

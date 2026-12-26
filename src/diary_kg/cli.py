@@ -85,7 +85,7 @@ def cli():
 @click.option(
     "--update",
     is_flag=True,
-    help="Incremental update — keep existing corpus + DBs instead of wiping.",
+    help="Skip the wipe: reuse a text diary's chunk cache unless the source is newer.",
 )
 @click.option(
     "--batch-size", "-b", default=0, show_default=True, help="Entries to sample (0 = all)."
@@ -189,7 +189,8 @@ def reindex(root):
     """Rebuild the sqlite-vec + SQLite index from the existing corpus, skipping ingest.
 
     Use this after changing the embedding model or fixing an index bug when the
-    corpus .md files are already up-to-date.
+    corpus .md files are already up-to-date. It adds no SIMILAR_TO edges; run
+    'diarykg build' for those.
 
     \b
     ROOT  Project root directory (default: current directory).

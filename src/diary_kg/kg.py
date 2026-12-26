@@ -371,7 +371,10 @@ class DiaryKG:
         :param workers: Parallel workers for feature extraction.
         :param topics_file: Path to YAML topics override. Remembered in
             ``config.json``, so a later build without it uses the same topics.
-        :param wipe: Delete existing corpus + DBs before rebuilding.
+        :param wipe: Delete existing corpus, DBs and chunk cache before
+            rebuilding. Without it, a text diary's chunk cache is reused while
+            it is newer than the source, and a sample (``batch_size`` > 0) is
+            added to the chunks already in the corpus.
         :param embed_cache: Path for the JSON embedding cache written by
             ``diary_embedder``.  Pass ``None`` (default) to skip.
         :param embed_model: HuggingFace model id for embedding
@@ -379,7 +382,8 @@ class DiaryKG:
         :param embed_workers: Parallel workers for embedding (0 = cpu_count).
         :return: Number of ``.md`` chunk files written.
         :raises ValueError: If no source file is configured, or the source is
-            a folder with no dated Markdown files.
+            a folder with no dated Markdown files or a text file with no
+            diary entries. The existing index is left in place.
         """
         sf = self.source_file
         if not sf:
@@ -406,10 +410,19 @@ class DiaryKG:
         from diary_transformer.markdown import (  # pylint: disable=import-outside-toplevel
             dated_files,
         )
+        from diary_transformer.parser import (  # pylint: disable=import-outside-toplevel
+            parse_diary_file,
+        )
 
-        # Also before wiping: a mistyped folder would leave an empty index.
-        if src_path.is_dir() and not dated_files(src_path)[0]:
-            raise ValueError(f"No dated Markdown files in {src_path}")
+        # Also before wiping: a source with no entries would leave an empty index.
+        if src_path.is_dir():
+            if not dated_files(src_path)[0]:
+                raise ValueError(f"No dated Markdown files in {src_path}")
+        elif not parse_diary_file(str(src_path)):
+            raise ValueError(
+                f"No diary entries in {src_path}. Each line must read: "
+                "TIMESTAMP | TYPE | CATEGORY | CONTENT"
+            )
 
         dt = DiaryTransformer(
             max_chunk_length=chunk_size,
@@ -438,6 +451,11 @@ class DiaryKG:
                     cache_file.unlink()
                     print(f"Wiped chunk cache: {cache_file}")
             print("Wiped existing corpus + databases.")
+        elif not batch_size:
+            # Every entry is written again below, so a chunk file left from an
+            # earlier build would only bring back deleted or renumbered text.
+            for chunk_file in self._corpus_dir.glob("entry_*_chunk_*.md"):
+                chunk_file.unlink()
 
         self._corpus_dir.mkdir(parents=True, exist_ok=True)
 
