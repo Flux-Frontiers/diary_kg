@@ -86,7 +86,8 @@ dependencies = [
     # from its text.
     # 0.31.1: expand credits a node shared by two seeds to the first seed it
     # is given, so the seeds diary_kg passes best first are honored.
-    "doc-kg>=0.31.1",
+    # 0.33.0: search_lexical(node_ids=) searches inside a period's chunks.
+    "doc-kg>=0.33.0",
     # 0.18.0: DiaryKG writes the shared kg_utils.temporal contract alongside its
     # own `timestamp` column, so a federated query can scope this KG by time
     # without knowing DiaryKG's private column names.
