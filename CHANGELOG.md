@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.108.1] - 2026-12-27
+
 ### Fixed
 
 - **Keyword search inside a period finds single words again.** When the exact
