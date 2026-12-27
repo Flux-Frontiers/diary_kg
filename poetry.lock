@@ -1144,19 +1144,19 @@ files = [
 
 [[package]]
 name = "doc-kg"
-version = "0.32.1"
+version = "0.33.0"
 description = "A tool to build a semantically searchable knowledge graph from markdown and text documents"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "doc_kg-0.32.1-py3-none-any.whl", hash = "sha256:0bba720c9a0dbdf9ff9c58c54a3acb9cd39359f14cdc35ba24d2892614acceac"},
-    {file = "doc_kg-0.32.1.tar.gz", hash = "sha256:f1709708d4b72507ab07d3c78181a57776fd37e22fc702982ed464c1803908d9"},
+    {file = "doc_kg-0.33.0-py3-none-any.whl", hash = "sha256:fcade4a5bcc64e4117608ec17e4b1f15f0bba7901fd0dc3ccd83f78d3b1a0b1b"},
+    {file = "doc_kg-0.33.0.tar.gz", hash = "sha256:a1118de7c46662d9e280e4d33d35ee9438477bc88e523d390098af3f672ac8cc"},
 ]
 
 [package.dependencies]
 click = ">=8.1.0,<9"
-kgmodule-utils = {version = ">=0.37.0", extras = ["mcp", "pdf", "semantic"]}
+kgmodule-utils = {version = ">=0.40.0", extras = ["mcp", "pdf", "semantic"]}
 pyyaml = ">=6.0.0"
 rich = ">=14.3.3,<15"
 tqdm = ">=4.60"
@@ -6413,4 +6413,4 @@ viz3d = ["PyQt5", "markdown", "param", "pyvista", "pyvistaqt", "trame-vtk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "7303dceacd06e41687705e0384fba5b361d6e7287628796127e6d76a2336f03c"
+content-hash = "b1153e82b086189ed9bd155f0bd89ad08e26090d614a8d3b6fe7b504fd953818"

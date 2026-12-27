@@ -949,11 +949,7 @@ class DiaryKG:
             where = f"id IN ({', '.join(quoted)})"
         dense = dockg.index.search(q, k=min(k * 15, _MAX_KNN), where=where)
         # k*3 oversampling (not k*15) prevents OR-fallback floods from evicting dense hits.
-        if window is None:
-            lex_ids = dockg.store.search_lexical(q, limit=k * 3)
-        else:
-            matches = dockg.store.search_lexical(q, limit=sys.maxsize)
-            lex_ids = [i for i in matches if i in window][: k * 3]
+        lex_ids = dockg.store.search_lexical(q, limit=k * 3, node_ids=window)
 
         dense_dist = {h.id: h.distance for h in dense}
         lex_rank = {i: r for r, i in enumerate(lex_ids)}

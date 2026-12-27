@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Keyword search inside a period finds single words again.** When the exact
+  phrase occurred only outside the dates, the search never tried the words one
+  by one, so no entry in the period matched by keyword. The dates now apply
+  first. Requires `doc-kg>=0.33.0`.
+
 ## [0.108.0] - 2026-12-26
 
 ### Added

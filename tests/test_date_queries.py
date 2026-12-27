@@ -148,6 +148,17 @@ def test_bad_dates_are_refused(journal, bounds, message):
         kg.query("whale", date_from=bounds[0], date_to=bounds[1])
 
 
+def test_a_phrase_outside_the_period_does_not_hide_word_matches_inside(journal):
+    """September says "another whale"; October says only "whale"."""
+    with DiaryKG(journal) as kg:
+        dockg = kg._load_dockg()
+        window = kg._window("2026-10", "2026-10")
+        assert not window & set(dockg.store.search_lexical("another whale", limit=100))
+        dockg.index.search = lambda *_a, **_k: []  # leaves only the keyword channel
+        seeds = kg._fused_chunk_seeds(dockg, "another whale", 5, window)
+    assert [nid in window for nid, _ in seeds] == [True]
+
+
 def test_large_k_does_not_exceed_the_vector_store_limit(journal):
     with DiaryKG(journal) as kg:
         assert len(kg.query("whale", k=1000)) == kg.info()["chunk_count"]
