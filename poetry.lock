@@ -1144,14 +1144,14 @@ files = [
 
 [[package]]
 name = "doc-kg"
-version = "0.33.0"
+version = "0.34.0"
 description = "A tool to build a semantically searchable knowledge graph from markdown and text documents"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "doc_kg-0.33.0-py3-none-any.whl", hash = "sha256:fcade4a5bcc64e4117608ec17e4b1f15f0bba7901fd0dc3ccd83f78d3b1a0b1b"},
-    {file = "doc_kg-0.33.0.tar.gz", hash = "sha256:a1118de7c46662d9e280e4d33d35ee9438477bc88e523d390098af3f672ac8cc"},
+    {file = "doc_kg-0.34.0-py3-none-any.whl", hash = "sha256:9f8b74ce0bf3911d78fbf97127b349aecf5e65a29889c9a895860c2eb3184976"},
+    {file = "doc_kg-0.34.0.tar.gz", hash = "sha256:33c3d1b693af6da9d87bcc915b92763c81e738bc21a85859968afa136be8e6ae"},
 ]
 
 [package.dependencies]
@@ -6413,4 +6413,4 @@ viz3d = ["PyQt5", "markdown", "param", "pyvista", "pyvistaqt", "trame-vtk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "b1153e82b086189ed9bd155f0bd89ad08e26090d614a8d3b6fe7b504fd953818"
+content-hash = "d8993daed1476ad1c1c20422985783e71e9b3cc414ed884d0242f044bb156118"

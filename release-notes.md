@@ -1,27 +1,30 @@
-# Release Notes -- v0.108.1
+# Release Notes -- v0.109.0
 
-> Released: 2026-12-27
+> Released: 2026-12-28
 
-A search limited to a period no longer loses its keyword matches when the
-exact phrase you typed occurs only outside that period.
+A diary index is now smaller and builds faster. A build writes vectors for
+the diary's passages only, which are the only vectors DiaryKG's search has
+ever read.
 
 ## What changed
 
-**The dates now apply before the keyword search.** Keyword search looks for
-your exact phrase first, and tries its words one by one only if the phrase is
-not found. It used to run over the whole diary, and the results were cut to
-the dates afterward. If the phrase occurred only outside the dates, the words
-were never tried, and no entry in the period matched by keyword. Now only
-entries in the period count. On a journal of 3,803 passages, a phrase searched
-in a window of 380 went from no keyword matches to 36.
+**A build embeds chunks only.** A build used to write a vector for every
+document, topic, entity and keyword as well as every passage. DiaryKG's
+search ranks passages only, so the other vectors were stored and never read.
+On the Pepys diary the vector store went from 100 MB to 41 MB and the build
+from 60 s to 45 s. `diarykg query` and `diarykg pack`, and the same tools on
+the MCP server, return the same results as before: 47 test questions gave an
+identical top ten from the old store and the new one.
 
-This affects `diarykg query` and `diarykg pack` with `--from` or `--to`, and
-the same two tools on the MCP server. A search without dates is unchanged.
+Code that opens a `.diarykg` store with `DocKG.query` and no kind filter is
+affected. It can no longer start from a topic, entity or keyword, so it
+starts from passages only and returns different results.
 
 ## Upgrading
 
 Upgrade with `uv tool upgrade diary-kg` or `pip install -U diary-kg`. It
-installs `doc-kg` 0.33.0 or later. No index needs a rebuild.
+installs `doc-kg` 0.34.0 or later. An existing index keeps working as it is.
+Rebuild it to get the smaller store.
 
 ---
 

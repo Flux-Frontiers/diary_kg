@@ -7,7 +7,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0-blue.svg)](https://www.elastic.co/licensing/elastic-license)
-[![Version](https://img.shields.io/badge/version-0.108.1-blue.svg)](https://github.com/Flux-Frontiers/diary_kg/releases)
+[![Version](https://img.shields.io/badge/version-0.109.0-blue.svg)](https://github.com/Flux-Frontiers/diary_kg/releases)
 [![CI](https://github.com/Flux-Frontiers/diary_kg/actions/workflows/ci.yml/badge.svg)](https://github.com/Flux-Frontiers/diary_kg/actions/workflows/ci.yml)
 [![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.19865197-blue.svg)](https://doi.org/10.5281/zenodo.19865197)
@@ -471,7 +471,7 @@ diary_kg/
 
 ## Dependencies
 
-- `doc-kg >= 0.31.1` -- hybrid semantic + structural document knowledge graph
+- `doc-kg >= 0.34.0` -- hybrid semantic + structural document knowledge graph
 - `kgmodule-utils[mcp] >= 0.37.0` -- shared embedding, model cache, and snapshot utilities
 - `spacy ≥ 3.8` with `en_core_web_sm` model
 - `sentence-transformers ≥ 5.4.1`, below 6
