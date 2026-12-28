@@ -52,7 +52,7 @@ packages = [
 # ---------------------------------------------------------------------------
 [project]
 name = "diary-kg"
-version = "0.108.1"
+version = "0.109.0"
 description = "A knowledge graph builder and semantic search engine for diaries and journals"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -87,7 +87,7 @@ dependencies = [
     # 0.31.1: expand credits a node shared by two seeds to the first seed it
     # is given, so the seeds diary_kg passes best first are honored.
     # 0.33.0: search_lexical(node_ids=) searches inside a period's chunks.
-    "doc-kg>=0.33.0",
+    "doc-kg>=0.34.0",
     # 0.18.0: DiaryKG writes the shared kg_utils.temporal contract alongside its
     # own `timestamp` column, so a federated query can scope this KG by time
     # without knowing DiaryKG's private column names.
