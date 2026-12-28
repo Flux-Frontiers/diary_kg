@@ -140,6 +140,11 @@ def _split_chunk(text: str) -> tuple[str, str]:
     return heading.partition(" > ")[0], body
 
 
+# Node kinds that get a vector. Search ranks chunks only (see
+# ``_fused_chunk_seeds``), so vectors for documents, topics, entities and
+# keywords were written and never read: over half of a diary's vector store.
+_EMBED_KINDS = ("chunk",)
+
 # Reciprocal-rank-fusion constant for blending dense (vector) + lexical (BM25)
 # retrieval.  Mirrors doc_kg's DocKG fusion so exact-phrase diary queries surface
 # the right entry instead of being buried by the embedding model.
@@ -634,6 +639,9 @@ class DiaryKG:
         con.close()
         self._drop_empty_chunks()
         dockg.store.rebuild_fts()
+        # Set on the index, not passed to DocKG: the attribute exists in every
+        # doc-kg this package supports, the constructor option only in later ones.
+        dockg.index.index_kinds = _EMBED_KINDS
         dockg.build_index(wipe=True, discover_similar=discover_similar)
 
     def _drop_empty_chunks(self) -> int:

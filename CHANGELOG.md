@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A build embeds chunks only. DiaryKG's search has always ranked chunks only,
+  so the vectors for documents, topics, entities and keywords were never read
+  by it. On the Pepys diary the vector store went from 100 MB to 41 MB and
+  the build from 60 s to 45 s. `query` and `pack` return the same results.
+  Code that opens a `.diarykg` store with `DocKG.query` and no kind filter
+  now seeds on chunks only and returns different results. An existing store
+  keeps working; rebuild it to shrink it.
+
 ## [0.108.1] - 2026-12-27
 
 ### Fixed
