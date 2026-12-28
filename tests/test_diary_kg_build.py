@@ -117,3 +117,11 @@ def test_sampled_update_keeps_earlier_chunks(built):
     with DiaryKG(built) as kg:
         assert kg.build(batch_size=2, seed=1) == 2
     assert len(_texts(built)) == 5
+
+
+def test_build_embeds_chunks_only(built):
+    """Search ranks chunks only, so no other kind is given a vector."""
+    con = sqlite3.connect(built / ".diarykg" / "vectors.sqlite")
+    kinds = dict(con.execute("SELECT kind, COUNT(*) FROM vec_meta GROUP BY kind").fetchall())
+    con.close()
+    assert kinds == {"chunk": len(_texts(built))}
