@@ -1144,14 +1144,14 @@ files = [
 
 [[package]]
 name = "doc-kg"
-version = "0.34.0"
+version = "0.35.0"
 description = "A tool to build a semantically searchable knowledge graph from markdown and text documents"
 optional = false
 python-versions = "<3.14,>=3.12"
 groups = ["main"]
 files = [
-    {file = "doc_kg-0.34.0-py3-none-any.whl", hash = "sha256:9f8b74ce0bf3911d78fbf97127b349aecf5e65a29889c9a895860c2eb3184976"},
-    {file = "doc_kg-0.34.0.tar.gz", hash = "sha256:33c3d1b693af6da9d87bcc915b92763c81e738bc21a85859968afa136be8e6ae"},
+    {file = "doc_kg-0.35.0-py3-none-any.whl", hash = "sha256:67a18c6b7966f894a296c3f6d4a8cb5e7e80ce6ce30abc91809f46d3ecc17a9b"},
+    {file = "doc_kg-0.35.0.tar.gz", hash = "sha256:78777aa9e88aea7938f4a014aa6d6dfd653249727f452af0176d040bb8a97d08"},
 ]
 
 [package.dependencies]
