@@ -36,6 +36,7 @@ from kg_utils.embed import DEFAULT_MODEL as DEFAULT_MODEL
 from kg_utils.embed import KNOWN_MODELS
 from kg_utils.embedder import wrap_embedder
 from kg_utils.stats import kg_stats, stats_from_store
+from kg_utils.store import graph_is_built
 from kg_utils.temporal import check_period, read_span, temporal_metadata
 from kg_utils.validation import MAX_HOP, MAX_MAX_NODES, bounded_int
 
@@ -242,8 +243,8 @@ class DiaryKG:
         return self._source_file_override or self._read_config().get("source_file")
 
     def is_built(self) -> bool:
-        """True if at least one database exists."""
-        return self._db_path.exists() or self._vectors_path.exists()
+        """Whether the graph holds at least one node."""
+        return graph_is_built(self._db_path)
 
     # ------------------------------------------------------------------
     # Config helpers
@@ -876,7 +877,7 @@ class DiaryKG:
         """
         import sqlite3  # pylint: disable=import-outside-toplevel
 
-        if not self._db_path.exists():
+        if not self.is_built():
             raise RuntimeError("DiaryKG is not built. Run `diarykg build` first.")
         with sqlite3.connect(str(self._db_path)) as con:
             return con.execute(

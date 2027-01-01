@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `kgmodule-utils>=0.41.0`, for `graph_is_built()`.
+
+### Fixed
+
+- **A graph with no nodes is not a built one.** An interrupted build leaves one
+  behind. `query`, `pack` and `entries` ended in a traceback on it, `analyze`
+  reported zeros and `status` said it was built. All now say that DiaryKG is
+  not built. `DiaryKG.is_built()` is also false when only the vector store is
+  there, since a search cannot run without the graph.
+
 ## [0.109.0] - 2026-12-28
 
 ### Changed

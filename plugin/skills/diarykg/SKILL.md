@@ -341,7 +341,7 @@ kg-rag 0.26.0 requires diary-kg 0.105.0 or later.
 | `Error: No dated Markdown files in <folder>` | No file in the folder has a date | Date the files by name or by `date:` frontmatter |
 | `Error: Topics file not found: <path>` | The remembered topics file moved | Pass `--topics-file` with the new path |
 | `Error: No diary entries in <file>` | The `.txt` file has no lines in the four-field form shown in "What DiaryKG indexes". The old index is kept | Convert the file to that form, or to dated Markdown files, and rebuild |
-| `Error: DiaryKG is not built yet. Run DiaryKG.build() first.` or `Error: DiaryKG is not built. Run diarykg build first.` | No index under `ROOT` | Check `ROOT`, then run `diarykg build` |
+| `Error: DiaryKG is not built yet. Run DiaryKG.build() first.` or `Error: DiaryKG is not built. Run diarykg build first.` | No index under `ROOT`, or an interrupted build left an empty one | Check `ROOT`, then run `diarykg build` |
 | `diarykg: no graph at <path>/.diarykg/graph.sqlite. Build it before serving it, or point --repo/--db at the built one.` | The MCP server is running on a project with no index | Build the diary, then call the tool again |
 | `diarykg-mcp: diarykg is not installed.` or `diarykg-mcp: refusing project virtualenv copy at <path>` | The plugin found no globally installed `diarykg` | Run the `uv tool install` command in Install |
 | `Error: not a date: 'October' (use 2026, 2026-10 or 2026-10-06)` | A date is not ISO | Pass a year, month or day |

@@ -56,12 +56,12 @@ class TestIsBuilt:
         kg = DiaryKG(built_kg_root)
         assert kg.is_built() is True
 
-    def test_vectors_only_returns_true(self, tmp_kg_root):
+    def test_vectors_only_is_not_built(self, tmp_kg_root):
         kg_dir = tmp_kg_root / ".diarykg"
         kg_dir.mkdir(parents=True)
         (kg_dir / "vectors.sqlite").touch()
         kg = DiaryKG(tmp_kg_root)
-        assert kg.is_built() is True
+        assert kg.is_built() is False
 
     def test_stale_lancedb_dir_is_not_built(self, tmp_kg_root):
         """A leftover pre-0.94.0 LanceDB store no longer counts as built."""

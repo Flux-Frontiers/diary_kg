@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from doc_kg.dockg import DocNode
+from doc_kg.store import GraphStore
 
 # ---------------------------------------------------------------------------
 # Diary entry / chunk fixtures
@@ -146,9 +148,10 @@ def built_kg_root(tmp_kg_root, sample_diary_txt) -> Path:
             encoding="utf-8",
         )
 
-    # Fake sqlite to satisfy is_built()
-    db = kg_dir / "graph.sqlite"
-    db.touch()
+    # A graph with one node satisfies is_built().
+    store = GraphStore(kg_dir / "graph.sqlite")
+    store.write([DocNode("doc:x.md", "document", "x", None, "x.md", None, None, None, "")], [])
+    store.close()
 
     # config.json
     (kg_dir / "config.json").write_text(
